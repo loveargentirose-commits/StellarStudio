@@ -1,0 +1,35 @@
+星轨 Stellar Studio 使用许可
+
+版权所有 (c) 2026 loveargentirose-commits。保留所有权利。
+
+1. 使用：任何人都可以免费下载并使用本软件。
+2. 修改：可以修改本软件的源代码，供自己使用。
+3. 禁止转发：未经版权所有者书面许可，不得以任何形式再分发本软件或其修改版本，
+   包括但不限于：转载、上传到其他网站或网盘、打包进其他软件、出售。
+   以上限制也适用于软件的部分代码和模型参数文件（*.npz）。
+   想推荐给别人，请分享本仓库的链接。
+4. GitHub 上的 fork：按 GitHub 服务条款，可以在 GitHub 上 fork 本仓库，
+   用于修改或向本仓库提交改进；但不得把 fork 当作另一个发布渠道。
+5. 生成结果：用本软件生成的 LightMap、Ramp 等贴图归使用者所有，不受本许可限制。
+6. 免责：本软件按"现状"提供，不提供任何明示或默示的担保。
+   因使用本软件造成的任何损失，版权所有者不承担责任。
+
+----------------------------------------------------------------------
+
+Stellar Studio License
+
+Copyright (c) 2026 loveargentirose-commits. All rights reserved.
+
+1. Use: anyone may download and use this software free of charge.
+2. Modification: you may modify the source code for your own use.
+3. No redistribution: you may not redistribute this software or any modified version
+   in any form (re-uploading, mirroring, bundling, selling, etc.) without written
+   permission from the copyright holder. This includes parts of the code and the model
+   parameter files (*.npz). Please share a link to this repository instead.
+4. Forks on GitHub: as required by the GitHub Terms of Service, you may fork this
+   repository on GitHub to modify it or contribute back, but not as another
+   distribution channel.
+5. Output: LightMaps, ramps and other textures you generate with this software are yours
+   and are not restricted by this license.
+6. No warranty: the software is provided "as is", without warranty of any kind. The
+   copyright holder is not liable for any damage arising from its use.
