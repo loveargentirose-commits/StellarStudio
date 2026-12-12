@@ -1,0 +1,283 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>星轨 · Stellar Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#10151e;--panel:#151c28;--card:#1b2433;--line:#2f3b4f;--text:#eef2fa;--sub:#a9b7cb;--acc:#76e2cc;--acc2:#ffd27a;--warn:#ff9f8a}
+body{margin:0;font:14px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:18px;padding:10px 18px;background:#19202d;border-bottom:1px solid var(--line)}
+header b{font-size:18px;letter-spacing:1px}header small{color:var(--sub)}
+#steps{display:flex;gap:6px;margin-left:12px}
+#steps span{padding:4px 12px;border-radius:999px;background:#222c3c;color:#7f8ea5;font-size:13px}
+#steps span.on{background:var(--acc);color:#10251f;font-weight:bold}
+#steps span.done{color:var(--acc)}
+#status{margin-left:auto;color:var(--sub);font-size:13px}
+button,select,.btn{font:inherit;background:#26324a;border:1px solid #3c4c66;border-radius:8px;padding:7px 12px;color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:#33456a}button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--acc);color:#10251f;border-color:var(--acc);font-weight:bold}.primary:hover{background:#94ecd9}
+main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 53px)}
+aside{overflow:auto;background:var(--panel);padding:14px;border-right:1px solid var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:15px;color:var(--acc);display:flex;align-items:center;gap:8px}
+.card h3 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#10251f;font-size:12px}
+.tip{color:var(--sub);font-size:12.5px;margin:4px 0 8px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.type{border:2px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;background:#1f2a3b}
+.type b{display:block;font-size:15px}.type small{color:var(--sub);font-size:12px}
+.type.on{border-color:var(--acc);background:#1f3a39}
+#drop{margin-top:10px;border:2px dashed #4a5b77;border-radius:12px;padding:22px 10px;text-align:center;cursor:pointer;color:var(--sub)}
+#drop.over{border-color:var(--acc);color:var(--acc);background:#18302e}
+#drop b{color:var(--text);font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.grid4{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.what{text-align:left;padding:8px 10px;display:flex;gap:8px;align-items:center;border-width:2px}
+.what i,.legend i{flex:none;width:14px;height:14px;border-radius:4px;border:1px solid #0006}
+.what.on{border-color:var(--acc);background:#1f3a39}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.seg button{padding:5px 10px;font-size:13px}.seg button.on{background:var(--acc);color:#10251f;border-color:var(--acc);font-weight:bold}
+.legend div{display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0}.legend em{color:var(--sub);font-style:normal;margin-left:auto}
+label.sl{display:block;font-size:13px;margin-top:8px}
+.ends{display:flex;justify-content:space-between;color:var(--sub);font-size:11.5px;margin-top:-4px}
+input[type=range]{width:100%;accent-color:var(--acc)}input[type=number]{width:100%;background:#0f1520;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+details summary{cursor:pointer;color:var(--sub);font-size:13px;margin-top:6px}
+#banner{display:none;background:#3a3020;border:1px solid #8a6b2a;color:#ffe3a8;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+#banner .row{display:flex;gap:6px;margin-top:6px}
+section{display:flex;flex-direction:column;min-width:0}
+#bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#19202d;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#hint{padding:9px 14px;background:#1f3a39;color:#cdf6ec;font-size:14px;border-bottom:1px solid #2c5a53}
+#hint.idle{background:#202838;color:var(--sub);border-color:var(--line)}
+#hint b{color:#fff}
+#stage{position:relative;flex:1;overflow:auto;background:radial-gradient(#283242 1px,transparent 1px) 0 0/17px 17px;display:grid;place-items:safe center}
+#wrap{position:relative;line-height:0}
+#pic{display:block;max-width:calc(100vw - 380px);max-height:calc(100vh - 175px)}
+#cursor{position:absolute;pointer-events:none;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000a;display:none}
+#empty{text-align:center;color:var(--sub);line-height:1.9}#empty b{font-size:20px;color:var(--text)}
+#busy{position:absolute;inset:0;display:none;place-items:center;background:#0b0f1699;font-size:16px}
+#busy div{background:#1b2433;border:1px solid var(--line);padding:14px 22px;border-radius:12px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#24314a;border:1px solid #4b5d7d;border-radius:10px;padding:10px 16px;display:none;gap:12px;align-items:center;box-shadow:0 8px 30px #0008}
+#toast button{padding:3px 10px}
+#guide{position:fixed;inset:0;background:#05080dcc;display:none;place-items:center;z-index:9}
+#guide .box{width:min(680px,92vw);background:#1b2433;border:1px solid var(--line);border-radius:16px;padding:22px 26px}
+#guide h2{margin:0 0 10px;color:var(--acc)}#guide ol{padding-left:20px}#guide li{margin:8px 0}
+kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+[hidden]{display:none!important}
+</style>
+<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.7.1 · 光照贴图</small>
+<div id="steps"><span data-s="1">① 选贴图</span><span data-s="2">② 看结果</span><span data-s="3">③ 修正</span><span data-s="4">④ 导出</span></div>
+<span id="status">本机处理，不联网</span><button id="help" title="使用说明">? 使用说明</button></header>
+<main><aside>
+
+<div class="card" id="cStart"><h3><span class="n">1</span>选择贴图类型，导入 Color</h3>
+<div class="types"><div class="type on" data-t="body"><b>身体</b><small>衣服、饰品、皮肤在同一张图</small></div><div class="type" data-t="hair"><b>头发</b><small>Hair_Color 贴图</small></div></div>
+<div id="drop"><b>把 Color 贴图拖到这里</b><br>或点击选择文件<br><small>文件名含 Hair / Body 会自动切换类型</small></div>
+<input type="file" id="file" accept="image/*" hidden>
+<div class="seg" style="margin-top:8px"><button id="openProj">打开工程…</button><input type="file" id="projFile" accept=".json,.stellar" hidden></div>
+<div class="tip" id="projTip"></div>
+<details><summary>继续编辑已有的 LightMap（可选）</summary><div class="tip">导入后，原来的材质分区（Alpha）会保留，只重算阴影和高光。</div><input type="file" id="old" accept="image/png"><label class="tip"><input id="keep" type="checkbox" checked> 保留原 Alpha</label></details>
+</div>
+
+<div id="banner"></div>
+
+<div class="card" id="cLegend" hidden><h3><span class="n">2</span>结果怎么看</h3>
+<div class="tip">中间默认显示<b>「预览」</b>：把光照贴图的效果叠在原图上，比直接看橙色贴图好懂。</div>
+<div class="legend" id="legend"></div></div>
+
+<div class="card" id="cFix" hidden><h3><span class="n">3</span>局部修正</h3>
+<div class="tip"><b>第一步</b>：选「要改成什么」。</div>
+<div class="grid4" id="whats"></div>
+<details id="rawBox"><summary>直接写通道数值（高级）</summary><div class="tip">选一个通道和数值，之后点到的区域会直接写成这个值。</div>
+<div class="grid2"><select id="channel"><option value="">不使用</option><option>G</option><option>B</option><option>R</option></select><input type="number" id="amount" min="0" max="255" value="100"></div></details>
+<div class="tip" style="margin-top:10px"><b>第二步</b>：选「怎么选区域」。</div>
+<div class="seg" id="modes"></div><div class="tip" id="modeTip"></div>
+<label class="sl" id="radiusBox">画笔大小 <span id="radiusV"></span><input type="range" id="radius" min=".2" max="8" step=".1" value="1.2"></label>
+<label class="sl" id="tolBox">颜色差多少还算同一块 <span id="tolV"></span><input type="range" id="tol" min="2" max="60" value="14"></label>
+<div class="tip"><b>第三步</b>：到右边图上点击或拖动。</div>
+<div class="seg"><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button><button id="reset">清除全部修正</button></div>
+<div class="tip" id="opsInfo"></div></div>
+
+<div class="card" id="cAdjust" hidden><h3>整体调整（可选）</h3><div class="tip">拖完松手会自动重新生成。</div>
+<div id="hairOnly">
+<label class="sl">颜色风格 <select id="preset" style="width:100%"><option value="red">红底（银枝、波提欧、景元）</option><option value="black">黑底（黑天鹅、椒丘、万敌）</option><option value="nearblack">近黑（流萤、丹恒、寒鸦）</option><option value="deepred">深红（阮·梅）</option></select></label>
+<div class="tip">只换编码颜色，不改阴影形状；在银枝的头发参数下渲染效果一样。</div>
+<label class="tip"><input type="checkbox" id="highlight" checked> 生成发丝高光（桂乃芬、Ashveil、波提欧这类没有高光的角色请关掉）</label>
+</div>
+<label class="sl">阴影范围 <span id="shadowV">100%</span><input type="range" id="shadow" min="0" max="180" value="100"></label><div class="ends"><span>阴影少</span><span>阴影多</span></div>
+<label class="sl">高光范围 <span id="shineV">100%</span><input type="range" id="shine" min="0" max="180" value="100"></label><div class="ends"><span>高光少</span><span>高光多</span></div>
+<label class="sl" id="smoothBox">边缘平滑 <span id="smoothV">100%</span><input type="range" id="smooth" min="0" max="300" value="100"></label>
+<div id="bodyOnly">
+<label class="sl">身体阴影（G）<select id="body_g" style="width:100%"><option value="learned">规则 + 学习模型：常暗区和误压暗的地方按 37 个官方角色修正（0.7）</option><option value="rules">只用规则：0.6 做法</option></select></label>
+<label class="sl">身体高光（B）<select id="body_hi" style="width:100%"><option value="learned">学习模型：按 58 张官方身体贴图训练（0.6）</option><option value="rules">规则：0.5 做法</option></select></label>
+<label class="sl">皮肤明暗<select id="skin" style="width:100%"><option value="flat">平涂：G 固定 100（多数官方角色，如桂乃芬、三月七）</option><option value="gradient">渐变：按原图深浅 G 89–172（万敌、手绘法）</option><option value="off">不单独处理皮肤（0.4 做法）</option></select></label>
+<div class="tip">皮肤写成第 1 组材质、Alpha=5（约 2% 透明度），纹身跟着皮肤走，睫毛、嘴等深色小部位是红色（G=0）。</div>
+<label class="sl">皮肤识别范围 <span id="skinamtV">100%</span><input type="range" id="skinamt" min="20" max="180" value="100"></label><div class="ends"><span>只认把握大的</span><span>认得更多</span></div>
+<label class="sl">清理碎点 <span id="cleanV">100%</span><input type="range" id="clean" min="0" max="180" value="100"></label><div class="ends"><span>保留细纹</span><span>更干净</span></div>
+<label class="tip"><input type="checkbox" id="detail" checked> 保护原图细线和窄高光</label>
+</div>
+<details><summary>高级设置</summary>
+<div id="hairAdv"><label class="sl">暗区判断<select id="engine" style="width:100%"><option value="auto">自动（强红发用 0.3 规则）</option><option value="model">跨角色模型</option><option value="classic">0.3 规则（灰色深发也可试）</option></select></label>
+<div class="grid2"><label class="sl">暗区 R<input type="number" id="dark_r" min="0" max="255"></label><label class="sl">普通区 G<input type="number" id="base_g" min="0" max="255"></label><label class="sl">高光 B<input type="number" id="hi_b" min="0" max="255"></label><label class="sl">Alpha<input type="number" id="alpha" min="0" max="255"></label></div></div>
+<div id="bodyAdv"><label class="sl">身体模型<select id="profile" style="width:100%"><option value="auto">自动（银枝或跨角色）</option><option value="silver">银枝专用</option><option value="generic">跨角色</option></select></label>
+<label class="sl">边缘抗锯齿 <span id="aaV">100%</span><input type="range" id="aa" min="0" max="160" value="100"></label>
+<label class="sl">阴影染色 <span id="tintV">100%</span><input type="range" id="tint" min="0" max="180" value="100"></label></div>
+</details></div>
+
+<div class="card" id="cExport" hidden><h3><span class="n">4</span>导出</h3>
+<a class="btn primary" id="single" download="LightMap.png" href="map">下载光照贴图 PNG</a>
+<div class="tip">在 Blender 里设为 Non-Color、Alpha 选 Channel Packed，替换原 LightMap 即可。</div>
+<a class="btn" id="pack" download="Stellar.zip" href="zip">下载完整套装（含 Ramp 和 Blender 脚本）</a>
+<div class="tip">解压后在 Blender 选中目标材质槽，文本编辑器打开 Apply.py 运行。</div>
+<button id="saveProj" style="margin-top:6px">保存工程（下次接着改）</button>
+<div class="tip">工程文件只记录设置和每一次修正，很小；打开时还需要同一张 Color 贴图。软件也会自动记住每张图最近的修正。</div></div>
+</aside>
+
+<section>
+<div id="bar"><div class="seg" id="tabs"></div><span style="flex:1"></span><button id="peek" title="或按住空格">按住看原图</button><button id="zoom">适应窗口</button></div>
+<div id="hint" class="idle">从左侧开始：选类型，拖入 Color 贴图。</div>
+<div id="stage"><div id="empty"><b>还没有图片</b><br>把 Color 贴图拖到左侧框里<br>软件会自动生成光照贴图初稿，之后可以点图修正</div>
+<div id="wrap" hidden><img id="pic" alt=""><div id="cursor"></div></div>
+<div id="busy"><div>正在生成…</div></div></div>
+</section></main>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo">撤销</button></div>
+
+<div id="guide"><div class="box"><h2>3 步做出光照贴图</h2><ol>
+<li><b>选类型，拖入 Color 贴图。</b>头发选「头发」，衣服、饰品和皮肤在同一张图的选「身体」。软件会自动生成初稿。</li>
+<li><b>看「预览」。</b>原图上变暗发紫的地方是阴影区（总是暗着），粉色是高光；身体模式下的颜色薄层表示材质分区，图例里有说明。</li>
+<li><b>不对的地方点一下改。</b>左边先选「要改成什么」（比如「这是皮肤」「标成阴影」），再选「怎么选区域」，然后点图。
+推荐用<b>「点一下选一整块」</b>：点中一块颜色，软件自动选中相连的同色区域。改错了按 <kbd>Ctrl</kbd>+<kbd>Z</kbd>。</li>
+<li><b>满意后导出。</b>只换贴图就下载 PNG，想自动接进 Blender 就下载完整套装。</li></ol>
+<div class="tip">小技巧：按住 <kbd>空格</kbd> 看原图；<kbd>[</kbd> <kbd>]</kbd> 调画笔大小；头发里的星星、闪光装饰，用「找同类装饰」点一个就能全选。</div>
+<button class="primary" id="guideOk">开始使用</button></div></div>
+
+<script>
+const $=id=>document.getElementById(id)
+const bodyNames=['普通布料','皮肤','金色饰品','银色饰品','丝绸','皮革','宝石','浅色布料'],bodyColors=['6c80b1','fbb293','f2c349','c0dbe6','a96cbe','8e533d','2ec4b3','b8d86a']
+const presets={red:[255,100,130,255],black:[0,100,255,255],nearblack:[20,100,219,255],deepred:[188,100,248,255]}
+const hairWhats=[['标成阴影','5a4a9a','这块应该总在暗处'],['改成受光','e9c2a0','把误判的阴影去掉'],['加高光','ff4ac8','发丝亮带、星星'],['擦掉高光','8a8a8a','去掉多余的粉色']]
+const modeInfo={region:['点一下选一整块','点中一块颜色，自动选中和它相连、颜色接近的整片区域。最常用。'],brush:['画笔涂抹','只改画笔圆圈里的地方，可以按住拖动。适合细节。'],match:['全图同色','整张图里所有颜色接近的地方一起改，包括不相连的。'],similar:['找同类装饰','点一个星星或闪光，软件找出全部同样的装饰。']}
+let type='body',names=bodyNames,ops=[],future=[],tab='Overlay',rev=0,ready=false,what=-1,mode='region',busy=false,scale=0,lastInfo=null,silverNames=null
+const views=[['Overlay','预览'],['RGB','光照贴图'],['Color','原图'],['G','G 阴影'],['B','B 高光'],['R','R'],['A','A'],['ID','材质分区']]
+// ---------- layout helpers
+function step(n){for(const s of document.querySelectorAll('#steps span')){const k=+s.dataset.s;s.classList.toggle('on',k===n);s.classList.toggle('done',k<n)}}
+function hint(html,idle){$('hint').innerHTML=html;$('hint').classList.toggle('idle',!!idle)}
+function toast(msg,undo){$('toastMsg').textContent=msg;$('toastUndo').hidden=!undo;$('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',4500)}
+function hex(c){return'#'+c.map(v=>(+v).toString(16).padStart(2,'0')).join('')}
+function setType(t){type=t;for(const e of document.querySelectorAll('.type'))e.classList.toggle('on',e.dataset.t===t)
+ const hair=t==='hair';$('hairOnly').hidden=$('hairAdv').hidden=$('smoothBox').hidden=!hair;$('bodyOnly').hidden=$('bodyAdv').hidden=hair;$('rawBox').hidden=hair
+ if(hair&&$('dark_r').value==='')fillPreset();what=-1;buildWhats();buildModes();buildTabs()}
+function fillPreset(){presets[$('preset').value].forEach((v,i)=>$(['dark_r','base_g','hi_b','alpha'][i]).value=v)}
+function buildTabs(){$('tabs').innerHTML='';for(const [k,l] of views){if(k==='ID'&&type==='hair')continue;const b=document.createElement('button');b.textContent=l;b.className=k===tab?'on':'';b.onclick=()=>{tab=k;buildTabs();show()};$('tabs').append(b)}}
+function buildWhats(){const list=type==='hair'?hairWhats:names.map((n,i)=>[ '这是'+n,bodyColors[i],''])
+ $('whats').innerHTML=list.map(([n,c,t],i)=>'<button class="what'+(i===what?' on':'')+'" data-i="'+i+'" title="'+t+'"><i style="background:#'+c+'"></i>'+n+'</button>').join('')
+ for(const b of $('whats').children)b.onclick=()=>{what=+b.dataset.i;if($('channel'))$('channel').value='';buildWhats();updateHint()}}
+function buildModes(){const ms=type==='hair'?['region','brush','match','similar']:['region','brush','match'];if(!ms.includes(mode))mode='region'
+ $('modes').innerHTML=ms.map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+modeInfo[m][0]+'</button>').join('')
+ for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.m;buildModes();updateHint()}
+ $('modeTip').textContent=modeInfo[mode][1];$('radiusBox').hidden=mode!=='brush';$('tolBox').hidden=!(mode==='region'||mode==='match')
+ $('radiusV').textContent=(+$('radius').value).toFixed(1)+'%';$('tolV').textContent=$('tol').value}
+function targetName(){if(type==='body'&&$('channel').value)return'直接写 '+$('channel').value+'='+$('amount').value;if(what<0)return'';return type==='hair'?hairWhats[what][0]:'「'+names[what]+'」'}
+function updateHint(){if(!ready){return}
+ const t=targetName();if(!t){hint('<b>图看起来不对？</b>先在左边「局部修正」里选要改成什么，再点图。现在点图不会修改任何东西。',true);return}
+ const how={region:'<b>点击</b>图上一块区域，相连的同色整块',brush:'<b>点击或按住拖动</b>，圆圈里的地方',match:'<b>点击</b>一个颜色，全图颜色接近的地方',similar:'<b>点击</b>一个星星/闪光，全部同类装饰'}[mode]
+ hint('现在：'+how+'会'+(type==='hair'?'「'+t+'」':'改成'+t)+'。　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销 · 按住 <kbd>空格</kbd> 看原图')}
+// ---------- legend
+function legend(info){const tot=info.size[0]*info.size[1],pct=i=>(100*info.counts[i]/tot).toFixed(1)+'%'
+ if(type==='hair'){const hv=info.hair_values
+  $('legend').innerHTML='<div><i style="background:#3d2f6a"></i>变暗发紫：阴影区（G=0，总在暗处）<em>'+pct(0)+'</em></div><div><i style="background:#c9a189"></i>原色：受光区（随灯光明暗）<em>'+pct(1)+'</em></div><div><i style="background:#ff4ac8"></i>粉色：发丝高光（B='+hv.hi_b+'）<em>'+pct(2)+'</em></div>'+
+  '<div class="tip">实际写入：暗区 '+[hv.dark_r,0,0]+'，受光 '+[hv.lit_r,hv.base_g,0]+'，高光 '+[hv.lit_r,hv.hi_g,hv.hi_b]+'</div>'}
+ else{$('legend').innerHTML='<div class="tip">颜色薄层 = 材质分区（决定用哪组高光参数），变暗 = 阴影，偏粉 = 容易出高光（金属、宝石）。要单独看可切到「G 阴影」「B 高光」「材质分区」。</div>'+names.map((n,i)=>info.counts[i]?'<div><i style="background:#'+bodyColors[i]+'"></i>第 '+(info.silver?i+1:[2,1,3,4,5,6,7,8][i])+' 组 '+n+'<em>'+pct(i)+'</em></div>':'').join('')+'<div class="tip">皮肤认错了或漏了：在「局部修正」选「这是皮肤」或别的材质，用「点一下选一整块」点那块；也可以调「皮肤识别范围」。</div>'}}
+// ---------- server
+function options(){let o={hair:type==='hair',keep:$('keep').checked,ops,profile:$('profile').value,detail:+$('detail').checked,preset:$('preset').value,engine:$('engine').value,highlight:$('highlight').checked}
+ for(const k of['shadow','shine','tint','clean','aa','smooth','skinamt'])o[k]=+$(k).value/100;o.skin=$('skin').value;o.body_hi=$('body_hi').value;o.body_g=$('body_g').value
+ if(type==='hair')for(const k of['dark_r','base_g','hi_b','alpha'])if($(k).value!=='')o[k]=+$(k).value
+ return o}
+let pending=false
+async function run(){const f=$('file').files[0];if(!f)return;if(busy){pending=true;return};busy=true;$('busy').style.display='grid'
+ try{const opt=options(),meta=new Blob([JSON.stringify(opt)])
+  const res=await fetch('./',{method:'POST',headers:{'X-Studio':'1','X-Options':meta.size,'X-Image':f.size},body:new Blob([meta,f,$('old').files[0]||''])})
+  if(!res.ok)throw Error(await res.text());const info=await res.json();rev++;ready=true;lastInfo=info
+  if(type==='body'){names=info.names||bodyNames;buildWhats()}
+  for(const id of['cLegend','cAdjust','cFix','cExport'])$(id).hidden=false
+  $('empty').hidden=true;$('wrap').hidden=false;legend(info);step(ops.length?3:2)
+  $('status').textContent=(type==='hair'?'头发 · '+(info.engine==='classic'?'0.3 规则暗区':'模型暗区'):(info.silver?'身体 · 银枝模型':'身体 · 跨角色模型'))+' · '+info.size.join('×')
+  $('opsInfo').textContent=ops.length?'已做 '+ops.length+' 次修正':'还没有修正'
+  banner(info);show();updateHint();autosave();return info
+ }catch(e){toast('出错了：'+e.message)}finally{busy=false;$('busy').style.display='none';if(pending){pending=false;setTimeout(run,0)}}}
+function banner(info){const b=$('banner');if(type!=='hair'||!info.decor||ops.some(o=>o.tool==='decor')||banner.closed){b.style.display='none';return}
+ b.innerHTML='✦ 发现 <b>'+info.decor+'</b> 处疑似星星、闪光装饰。有的角色给它们加高光（如银枝），有的不加（如符玄），请自己决定：<div class="row"><button id="decAll">全部设为高光</button><button id="decPick">我来逐个点选</button><button id="decNo">不加</button></div>'
+ b.style.display='block';$('decAll').onclick=()=>{edit([{tool:'decor',x:0,y:0,id:2}],'全部疑似装饰')};$('decNo').onclick=()=>{banner.closed=true;b.style.display='none'}
+ $('decPick').onclick=()=>{what=2;mode='similar';buildWhats();buildModes();updateHint();b.style.display='none';banner.closed=true}}
+async function edit(newOps,label){ops.push(...newOps);future=[];const info=await run();if(!info)return
+ const px=info.op_px.slice(-newOps.length).reduce((a,b)=>a+b,0),tot=info.size[0]*info.size[1]
+ if(px===0){toast(newOps[0].tool==='similar'?'这里没找到星星/闪光装饰，换个位置点，或改用「全图同色」':'没有选中任何像素，试试调大「颜色差」',false);ops.splice(-newOps.length);run();return}
+ toast('已把 '+(100*px/tot).toFixed(px/tot<.001?3:1)+'% 的区域'+(label?'设为高光':(type==='hair'?targetName():'改成'+targetName())),true)}
+// ---------- view
+function show(){buildTabs();if(rev)$('pic').src=tab+'?'+rev}
+function zoom(){const im=$('pic');if(!scale){im.style.maxWidth='';im.style.maxHeight='';im.style.width=''}else{im.style.maxWidth=im.style.maxHeight='none';im.style.width=im.naturalWidth*scale+'px'}
+ im.style.imageRendering=scale>1?'pixelated':'auto';$('zoom').textContent=scale===0?'适应窗口':scale===1?'原尺寸 100%':'放大 300%'}
+$('zoom').onclick=()=>{scale=scale===0?1:scale===1?3:0;zoom()};$('pic').onload=zoom
+let peeking=false;function peek(on){if(!ready||on===peeking)return;peeking=on;$('pic').src=(on?'Color':tab)+'?'+rev}
+$('peek').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);peek(true)};$('peek').onlostpointercapture=()=>peek(false)
+// ---------- painting
+let stroke=null
+function rel(e){const r=$('pic').getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,r}}
+function opFor(p){const o={tool:mode,x:p.x,y:p.y,radius:+$('radius').value,tol:+$('tol').value}
+ if(type==='body'&&$('channel').value){o.channel=$('channel').value;o.value=Math.max(0,Math.min(255,+$('amount').value));o.id=0}else{o.channel='ID';o.id=what;o.value=0};return o}
+$('pic').onpointerdown=e=>{if(!ready||busy)return;if(!targetName()){toast('先在左边选「要改成什么」，再点图',false);return}
+ const p=rel(e);if(p.x<0||p.y<0||p.x>1||p.y>1)return;e.preventDefault()
+ if(mode==='brush'){stroke=[opFor(p)];$('pic').setPointerCapture(e.pointerId)}else edit([opFor(p)])}
+$('pic').onpointermove=e=>{const p=rel(e),c=$('cursor');
+ if(ready&&mode==='brush'&&targetName()){const px=+$('radius').value/100*Math.max($('pic').naturalWidth,$('pic').naturalHeight)*(p.r.width/$('pic').naturalWidth)
+  c.style.display='block';c.style.width=c.style.height=2*px+'px';c.style.left=(p.x*p.r.width-px)+'px';c.style.top=(p.y*p.r.height-px)+'px'}else c.style.display='none'
+ $('pic').style.cursor=ready&&targetName()?(mode==='brush'?'none':'crosshair'):'default'
+ if(stroke){const last=stroke[stroke.length-1],gap=+$('radius').value/100*.6;if(Math.hypot(p.x-last.x,p.y-last.y)>gap)stroke.push(opFor(p))}}
+$('pic').onpointerleave=()=>$('cursor').style.display='none'
+$('pic').onpointerup=()=>{if(stroke){const s=stroke;stroke=null;edit(s)}}
+// ---------- controls
+$('undo').onclick=()=>{if(!ops.length)return;future.push(ops.pop());run().then(()=>toast('已撤销',false))}
+$('redo').onclick=()=>{if(!future.length)return;ops.push(future.pop());run()}
+$('reset').onclick=()=>{if(!ops.length)return;future=[];ops=[];run().then(()=>toast('已清除全部修正',false))}
+$('toastUndo').onclick=()=>{$('toast').style.display='none';$('undo').onclick()}
+for(const k of['shadow','shine','smooth','clean','aa','tint','skinamt']){$(k).oninput=()=>$(k+'V').textContent=$(k).value+'%';$(k).onchange=run}
+for(const k of['radius','tol'])$(k).oninput=buildModes
+$('preset').onchange=()=>{fillPreset();run()};for(const k of['dark_r','base_g','hi_b','alpha','highlight','engine','detail','profile','keep','skin','body_hi','body_g'])$(k).onchange=run
+$('channel').onchange=()=>{if($('channel').value){what=-1;buildWhats()};updateHint()};$('amount').onchange=updateHint
+for(const e of document.querySelectorAll('.type'))e.onclick=()=>{setType(e.dataset.t);if($('file').files.length){ops=[];future=[];run()}}
+$('drop').onclick=()=>$('file').click()
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};$('drop').ondragleave=()=>$('drop').classList.remove('over')
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length){$('file').files=e.dataTransfer.files;loaded()}}
+$('file').onchange=loaded;$('old').onchange=()=>{ops=[];run()}
+async function loaded(){const f=$('file').files[0];if(!f)return;const n=f.name.toLowerCase();if(/hair/.test(n))setType('hair');else if(/body|cloth/.test(n))setType('body')
+ $('drop').innerHTML='<b>'+f.name+'</b><br><small>点击换一张</small>';ops=[];future=[];banner.closed=false;tab='Overlay';scale=0
+ colorHash=await sha(f)
+ if(pendingProject){const p=pendingProject;pendingProject=null;$('projTip').textContent=''
+  if(p.color_sha256&&colorHash&&p.color_sha256!==colorHash){if(!confirm('这张 Color 和工程记录的不是同一张图（工程里是 '+(p.color_name||'?')+'）。修正位置可能对不上，仍然套用吗？')){run();return}}
+  restore(p);await run();toast('已打开工程，恢复 '+ops.length+' 次修正',false);return}
+ let saved=null;try{saved=JSON.parse(localStorage.getItem('ss-auto-'+colorHash)||'null')}catch(e){}
+ await run()
+ if(saved&&saved.ops&&saved.ops.length){const b=$('banner');b.innerHTML='↺ 这张图上次做过 <b>'+saved.ops.length+'</b> 次修正（'+new Date(saved.saved).toLocaleString()+'）。<div class="row"><button id="autoYes">恢复上次的修正</button><button id="autoNo">从头开始</button></div>';b.style.display='block'
+  $('autoYes').onclick=()=>{b.style.display='none';restore(saved);run().then(()=>toast('已恢复 '+ops.length+' 次修正',false))};$('autoNo').onclick=()=>{b.style.display='none'}}}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return
+ if(e.code==='Space'){e.preventDefault();peek(true)}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').onclick()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('redo').onclick()}
+ else if(e.key==='['||e.key===']'){$('radius').value=+$('radius').value+(e.key===']'?.3:-.3);buildModes()}})
+document.addEventListener('keyup',e=>{if(e.code==='Space')peek(false)})
+for(const id of['single','pack'])$(id).onclick=()=>step(4)
+// ---------- projects
+const CTRL=['preset','highlight','engine','dark_r','base_g','hi_b','alpha','profile','aa','tint','skin','body_hi','body_g','skinamt','shadow','shine','smooth','clean','detail','keep']
+let colorHash='',pendingProject=null
+async function sha(file){try{const d=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
+function snapshot(){const c={};for(const k of CTRL){const e=$(k);c[k]=e.type==='checkbox'?e.checked:e.value}
+ return{app:'StellarStudio',version:'0.5',type,color_name:$('file').files[0]?.name||'',color_sha256:colorHash,controls:c,ops,future,saved:new Date().toISOString()}}
+function restore(p){setType(p.type||'body');for(const k of CTRL){if(!(k in(p.controls||{})))continue;const e=$(k);if(e.type==='checkbox')e.checked=!!p.controls[k];else e.value=p.controls[k];const v=$(k+'V');if(v&&e.type==='range')v.textContent=e.value+'%'}
+ ops=(p.ops||[]).slice();future=(p.future||[]).slice();banner.closed=ops.some(o=>o.tool==='decor')}
+function autosave(){if(!colorHash||!ops.length)return;try{localStorage.setItem('ss-auto-'+colorHash,JSON.stringify(snapshot()))}catch(e){}}
+$('saveProj').onclick=()=>{if(!ready)return;const blob=new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),a=document.createElement('a')
+ a.href=URL.createObjectURL(blob);a.download=($('file').files[0]?.name||'工程').replace(/\.[^.]+$/,'')+'.stellar.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('已保存工程：'+ops.length+' 次修正',false)}
+$('openProj').onclick=()=>$('projFile').click()
+$('projFile').onchange=async()=>{const f=$('projFile').files[0];if(!f)return;let p;try{p=JSON.parse(await f.text())}catch(e){toast('这不是星轨工程文件',false);return}
+ if(p.app!=='StellarStudio'){toast('这不是星轨工程文件',false);return}
+ if($('file').files[0]&&colorHash&&colorHash===p.color_sha256){restore(p);run().then(()=>toast('已打开工程，恢复 '+ops.length+' 次修正',false));return}
+ pendingProject=p;$('projTip').innerHTML='已读取工程，请再选择对应的 Color 贴图：<b>'+(p.color_name||'')+'</b>';toast('请再拖入或选择这张 Color：'+(p.color_name||''),false)}
+function guide(on){$('guide').style.display=on?'grid':'none'}
+$('help').onclick=()=>guide(true);$('guideOk').onclick=()=>{guide(false);try{localStorage.setItem('ss-guide','1')}catch(e){}}
+setType('body');step(1);try{if(!localStorage.getItem('ss-guide'))guide(true)}catch(e){guide(true)}
+</script></html>
