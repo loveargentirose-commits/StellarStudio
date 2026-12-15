@@ -446,7 +446,7 @@ def preview(img,opt):
  if 'rgb' not in decoded:decoded['rgb']=np.asarray(decoded['im'].convert('RGB'))
  rgb=decoded['rgb'];h,w=rgb.shape[:2]
  groups=opt.get('groups') or [{'parts':opt.get('ops',[]),'color':opt.get('color','7fe0c4')}]
- f=max(1,int(np.ceil(max(w,h)/1024)))
+ f=max(1,int(np.ceil(max(w,h)/2048)))  # 0.8.4: sharper preview for zooming in
  out=None;px=[];union=np.zeros((h,w),bool)
  for g in groups:
   parts=[dict(p,sign=p.get('sign',1)) for p in g.get('parts',[])]
