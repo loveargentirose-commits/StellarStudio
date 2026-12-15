@@ -134,7 +134,7 @@ def op_mask_cached(rgb,op,w,h,img_key):
  hit=op_cache.get(k)
  if hit is None:
   s,m=op_mask(rgb,op,w,h)
-  if len(op_cache)>300:op_cache.clear()
+  if len(op_cache)>60:op_cache.clear()
   op_cache[k]=hit=(s,np.packbits(m),m.shape)
  s,p,shape=hit
  return s,np.unpackbits(p,count=shape[0]*shape[1]).reshape(shape).astype(bool)
@@ -425,6 +425,24 @@ def run(files,opt):
  views['Color']=color_png['v']
  for name,b in zip([n for n,_ in todo],_pool().map(lambda f:png(f[1]()),todo)):views[name]=b
  return views,dict(op_px=opt.get('op_px',[]),decor=opt.get('decor_count',0),silver=opt['silver'],names=silverNames if opt['silver'] else None,size=im.size,counts=np.bincount(k.flatten(),minlength=8).tolist(),hair_values=opt.get('hair_values'),engine=opt.get('engine_used'))
+def preview(img,opt):
+ """0.8: selection preview. Only the selection masks are computed (no LightMap); the result is a
+ small transparent PNG drawn over the picture, plus the pixel count of every selection."""
+ fk=hashlib.sha1(img).digest()
+ if decoded.get('k')!=fk:
+  im0=Image.open(io.BytesIO(img));im0.load();decoded.clear();decoded['k']=fk;decoded['im']=im0
+ if 'rgb' not in decoded:decoded['rgb']=np.asarray(decoded['im'].convert('RGB'))
+ rgb=decoded['rgb'];h,w=rgb.shape[:2];sel=np.zeros((h,w),bool);px=[]
+ for op in opt.get('ops',[]):
+  s,m=op_mask_cached(rgb,op,w,h,('pv',fk));sel[s]|=m;px.append(int(m.sum()))
+ f=max(1,int(np.ceil(max(w,h)/1024)))
+ small=Image.fromarray(sel.astype(np.uint8)*255).reduce(f) if f>1 else Image.fromarray(sel.astype(np.uint8)*255)
+ a=np.asarray(small);on=a>0
+ edge=on&~(np.asarray(small.filter(ImageFilter.MinFilter(3)))>0) if on.any() else on
+ c=[int(opt.get('color','7fe0c4')[i:i+2],16) for i in (0,2,4)]
+ out=np.zeros(a.shape+(4,),np.uint8);out[on,:3]=c;out[on,3]=150;out[edge]=(255,255,255,255)
+ b=io.BytesIO();Image.fromarray(out).save(b,'PNG',compress_level=1)
+ return b.getvalue(),dict(px=px,total=int(sel.sum()),size=[w,h])
 token=secrets.token_hex(20);cache={}
 class Handler(BaseHTTPRequestHandler):
  def send(self,b,m='image/png',status=200):
@@ -441,7 +459,12 @@ class Handler(BaseHTTPRequestHandler):
   try:
    n=int(self.headers['Content-Length']);a=int(self.headers['X-Options']);b=int(self.headers['X-Image'])
    if n>250000000:raise ValueError('文件过大')
-   opt=json.loads(self.rfile.read(a));views,info=run([self.rfile.read(b),self.rfile.read(n-a-b)],opt)
+   opt=json.loads(self.rfile.read(a))
+   if self.headers.get('X-Preview')=='1':
+    img=self.rfile.read(b);self.rfile.read(n-a-b);png_b,info=preview(img,opt)
+    self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Cache-Control','no-store')
+    self.send_header('X-Info',json.dumps(info));self.send_header('Content-Length',str(len(png_b)));self.end_headers();self.wfile.write(png_b);return
+   views,info=run([self.rfile.read(b),self.rfile.read(n-a-b)],opt)
    cache.clear();cache.update(views);self.send(json.dumps(info).encode(),'application/json')
   except Exception as e:self.send(str(e).encode(),'text/plain',400)
 if __name__=='__main__':

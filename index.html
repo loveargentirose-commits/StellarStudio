@@ -47,6 +47,9 @@ section{display:flex;flex-direction:column;min-width:0}
 #stage{position:relative;flex:1;overflow:auto;background:radial-gradient(#283242 1px,transparent 1px) 0 0/17px 17px;display:grid;place-items:safe center}
 #wrap{position:relative;line-height:0}
 #pic{display:block;max-width:calc(100vw - 380px);max-height:calc(100vh - 175px)}
+#sel{position:absolute;left:0;top:0;pointer-events:none;display:none;image-rendering:pixelated}
+#stageBar{border:1px solid #ffd166;border-radius:10px;padding:8px 10px;margin:8px 0;background:#ffd16614;line-height:1.5}
+#stageBar .seg button#stageOk{background:#ffd166;color:#2a2108;border-color:#ffd166;font-weight:bold}
 #boxRect{position:absolute;pointer-events:none;border:2px dashed #7fe0c4;background:#7fe0c422;display:none}
 .boxsec{border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin:4px 0 12px}
 #boxOn{width:100%;padding:8px;font-weight:bold}#boxOn.on{background:var(--acc);color:#10251f;border-color:var(--acc)}
@@ -62,7 +65,7 @@ section{display:flex;flex-direction:column;min-width:0}
 kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
 [hidden]{display:none!important}
 </style>
-<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.8 · 光照贴图</small>
+<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.8.1 · 光照贴图</small>
 <div id="steps"><span data-s="1">① 选贴图</span><span data-s="2">② 看结果</span><span data-s="3">③ 修正</span><span data-s="4">④ 导出</span></div>
 <span id="status">本机处理，不联网</span><button id="help" title="使用说明">? 使用说明</button></header>
 <main><aside>
@@ -96,8 +99,9 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 <div class="tip" style="margin-top:10px"><b>第二步</b>：选「怎么选区域」。</div>
 <div class="seg" id="modes"></div><div class="tip" id="modeTip"></div>
 <label class="sl" id="radiusBox">画笔大小 <span id="radiusV"></span><input type="range" id="radius" min=".2" max="8" step=".1" value="1.2"></label>
-<label class="sl" id="tolBox">颜色差多少还算同一块 <span id="tolV"></span><input type="range" id="tol" min="2" max="60" value="14"></label>
-<div class="tip"><b>第三步</b>：到右边图上点击或拖动。</div>
+<div id="tolBox"><label class="sl">容差：越大，相邻的相近颜色选得越多 <span id="tolV"></span><input type="range" id="tol" min="2" max="120" value="14"></label><div class="seg"><button id="tolMinus">− 缩小选区</button><button id="tolPlus">＋ 扩大选区</button></div></div>
+<div class="tip"><b>第三步</b>：到右边图上点击或拖动，先看选区预览（不会马上重算）。可以连点多块一起改，再按「确认修改」。</div>
+<div id="stageBar" hidden><div id="stageTxt"></div><div class="seg"><button id="stageOk">✓ 确认修改（Enter）</button><button id="stagePop">去掉上一块</button><button id="stageNo">✕ 取消（Esc）</button></div></div>
 <div class="seg"><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button><button id="reset">清除全部修正</button></div>
 <div class="tip" id="opsInfo"></div></div>
 
@@ -141,7 +145,7 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 <div id="bar"><div class="seg" id="tabs"></div><span style="flex:1"></span><button id="peek" title="或按住空格">按住看原图</button><button id="zoom">适应窗口</button></div>
 <div id="hint" class="idle">从左侧开始：选类型，拖入 Color 贴图。</div>
 <div id="stage"><div id="empty"><b>还没有图片</b><br>把 Color 贴图拖到左侧框里<br>软件会自动生成光照贴图初稿，之后可以点图修正</div>
-<div id="wrap" hidden><img id="pic" alt=""><div id="cursor"></div><div id="boxRect"></div></div>
+<div id="wrap" hidden><img id="pic" alt=""><img id="sel" alt=""><div id="cursor"></div><div id="boxRect"></div></div>
 <div id="busy"><div>正在生成…</div></div></div>
 </section></main>
 
@@ -171,12 +175,12 @@ function toast(msg,undo){$('toastMsg').textContent=msg;$('toastUndo').hidden=!un
 function hex(c){return'#'+c.map(v=>(+v).toString(16).padStart(2,'0')).join('')}
 function setType(t){type=t;for(const e of document.querySelectorAll('.type'))e.classList.toggle('on',e.dataset.t===t)
  const hair=t==='hair';$('hairOnly').hidden=$('hairAdv').hidden=$('smoothBox').hidden=!hair;$('bodyOnly').hidden=$('bodyAdv').hidden=hair;$('rawBox').hidden=hair
- if(hair&&$('dark_r').value==='')fillPreset();what=-1;buildWhats();buildModes();buildTabs();if(window.__box){boxMode=false;buildBox()}}
+ if(hair&&$('dark_r').value==='')fillPreset();what=-1;buildWhats();buildModes();buildTabs();if(window.__box){boxMode=false;buildBox();clearStage(true)}}
 function fillPreset(){presets[$('preset').value].forEach((v,i)=>$(['dark_r','base_g','hi_b','alpha'][i]).value=v)}
 function buildTabs(){$('tabs').innerHTML='';for(const [k,l] of views){if(k==='ID'&&type==='hair')continue;const b=document.createElement('button');b.textContent=l;b.className=k===tab?'on':'';b.onclick=()=>{tab=k;buildTabs();show()};$('tabs').append(b)}}
 function buildWhats(){const list=type==='hair'?hairWhats:names.map((n,i)=>[ '这是'+n,bodyColors[i],''])
  $('whats').innerHTML=list.map(([n,c,t],i)=>'<button class="what'+(i===what?' on':'')+'" data-i="'+i+'" title="'+t+'"><i style="background:#'+c+'"></i>'+n+'</button>').join('')
- for(const b of $('whats').children)b.onclick=()=>{what=+b.dataset.i;boxMode=false;buildBox();if($('channel'))$('channel').value='';buildWhats();updateHint()}}
+ for(const b of $('whats').children)b.onclick=()=>{what=+b.dataset.i;boxMode=false;buildBox();if(staged.length)setTimeout(preview,0);if($('channel'))$('channel').value='';buildWhats();updateHint()}}
 function buildModes(){const ms=type==='hair'?['region','brush','match','similar']:['region','brush','match'];if(!ms.includes(mode))mode='region'
  $('modes').innerHTML=ms.map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+modeInfo[m][0]+'</button>').join('')
  for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.m;buildModes();updateHint()}
@@ -184,9 +188,10 @@ function buildModes(){const ms=type==='hair'?['region','brush','match','similar'
  $('radiusV').textContent=(+$('radius').value).toFixed(1)+'%';$('tolV').textContent=$('tol').value}
 function targetName(){if(boxMode)return'框选';if(type==='body'&&$('channel').value)return'直接写 '+$('channel').value+'='+$('amount').value;if(what<0)return'';return type==='hair'?hairWhats[what][0]:'「'+names[what]+'」'}
 function updateHint(){if(!ready){return}
+ if(typeof staged!=='undefined'&&staged.length&&!boxMode){stageUi();return}
  if(boxMode){hint('现在：在图上<b>按住拖出一个框</b>，松手后框里的'+boxDesc()+'。　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销 · 按住 <kbd>空格</kbd> 看原图');return}
  const t=targetName();if(!t){hint('<b>图看起来不对？</b>先在左边「局部修正」里选要改成什么，再点图。现在点图不会修改任何东西。',true);return}
- const how={region:'<b>点击</b>图上一块区域，相连的同色整块',brush:'<b>点击或按住拖动</b>，圆圈里的地方',match:'<b>点击</b>一个颜色，全图颜色接近的地方',similar:'<b>点击</b>一个星星/闪光，全部同类装饰'}[mode]
+ const how={region:'<b>点击</b>图上一块区域先预览选区，确认后相连的同色整块',brush:'<b>点击或按住拖动</b>先预览，确认后圆圈里的地方',match:'<b>点击</b>一个颜色先预览，确认后全图颜色接近的地方',similar:'<b>点击</b>一个星星/闪光先预览，确认后全部同类装饰'}[mode]
  hint('现在：'+how+'会'+(type==='hair'?'「'+t+'」':'改成'+t)+'。　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销 · 按住 <kbd>空格</kbd> 看原图')}
 // ---------- legend
 function legend(info){const tot=info.size[0]*info.size[1],pct=i=>(100*info.counts[i]/tot).toFixed(1)+'%'
@@ -223,7 +228,7 @@ async function edit(newOps,label){ops.push(...newOps);future=[];const info=await
 function show(){buildTabs();if(rev)$('pic').src=tab+'?'+rev}
 function zoom(){const im=$('pic');if(!scale){im.style.maxWidth='';im.style.maxHeight='';im.style.width=''}else{im.style.maxWidth=im.style.maxHeight='none';im.style.width=im.naturalWidth*scale+'px'}
  im.style.imageRendering=scale>1?'pixelated':'auto';$('zoom').textContent=scale===0?'适应窗口':scale===1?'原尺寸 100%':'放大 300%'}
-$('zoom').onclick=()=>{scale=scale===0?1:scale===1?3:0;zoom()};$('pic').onload=zoom
+$('zoom').onclick=()=>{scale=scale===0?1:scale===1?3:0;zoom();if($('sel').style.display==='block')placeSel()};$('pic').onload=()=>{zoom();if($('sel').style.display==='block')placeSel()}
 let peeking=false;function peek(on){if(!ready||on===peeking)return;peeking=on;$('pic').src=(on?'Color':tab)+'?'+rev}
 $('peek').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);peek(true)};$('peek').onlostpointercapture=()=>peek(false)
 
@@ -244,7 +249,7 @@ function buildBox(){$('boxOn').classList.toggle('on',boxMode);$('boxOn').textCon
  $('boxVals').hidden=boxAct!=='value'
  $('boxTip').textContent={unify:'整块统一：框里每种材质各自取最多的那个值，纹样、笔触造成的碎点和斑块会一起消失。描边线不受影响。',despeckle:'只去碎点：保留大块的明暗结构，只抹掉零星的小点。适合大体对、只是有毛刺的地方。',value:'指定值：框里直接写成选定的值。'}[boxAct]
  updateHint()}
-$('boxOn').onclick=()=>{boxMode=!boxMode;if(boxMode){what=-1;$('channel').value='';buildWhats()}buildBox()}
+$('boxOn').onclick=()=>{boxMode=!boxMode;if(boxMode){clearStage(true);what=-1;$('channel').value='';buildWhats()}buildBox()}
 for(const b of $('boxAct').children)b.onclick=()=>{boxAct=b.dataset.a;buildBox()}
 for(const b of $('boxCh').children)b.onclick=()=>{boxCh=b.dataset.c;buildBox()}
 $('boxG').onchange=$('boxB').onchange=updateHint
@@ -260,33 +265,61 @@ function boxDraw(a,b){const r=$('pic').getBoundingClientRect(),e=$('boxRect')
  const x0=Math.min(a.x,b.x),y0=Math.min(a.y,b.y);e.style.display='block'
  e.style.left=x0*r.width+'px';e.style.top=y0*r.height+'px'
  e.style.width=Math.abs(b.x-a.x)*r.width+'px';e.style.height=Math.abs(b.y-a.y)*r.height+'px'}
+
+// ---------- 0.8 selection preview: clicks only select; the map is rebuilt once on confirm
+let staged=[],pvBusy=false,pvAgain=false,pvInfo=null
+function selOp(p){return{tool:mode,x:p.x,y:p.y,radius:+$('radius').value,tol:+$('tol').value}}
+function withTarget(o){o={...o};if(type==='body'&&$('channel').value){o.channel=$('channel').value;o.value=Math.max(0,Math.min(255,+$('amount').value));o.id=0}else{o.channel='ID';o.id=what;o.value=0};return o}
+function targetColor(){if(type==='body'&&$('channel').value)return'7fe0c4';if(what<0)return'7fe0c4';return type==='hair'?(hairWhats[what]?hairWhats[what][1]:'7fe0c4'):(bodyColors[what]||'7fe0c4')}
+function placeSel(){const im=$('pic'),e=$('sel');e.style.width=im.clientWidth+'px';e.style.height=im.clientHeight+'px'}
+async function preview(){const f=$('file').files[0];if(!f)return;if(!staged.length){clearStage(true);return}
+ if(pvBusy){pvAgain=true;return};pvBusy=true
+ try{const meta=new Blob([JSON.stringify({ops:staged,color:targetColor()})])
+  const res=await fetch('./',{method:'POST',headers:{'X-Studio':'1','X-Preview':'1','X-Options':meta.size,'X-Image':f.size},body:new Blob([meta,f,''])})
+  if(!res.ok)throw Error(await res.text());pvInfo=JSON.parse(res.headers.get('X-Info'))
+  if(!pvAgain&&pvInfo.px.length&&pvInfo.px[pvInfo.px.length-1]===0&&staged.length===pvInfo.px.length){staged.pop();toast('没有选中任何像素，试试调大「容差」',false);pvBusy=false;preview();return}
+  const url=URL.createObjectURL(await res.blob()),e=$('sel');if(e.dataset.url)URL.revokeObjectURL(e.dataset.url);e.dataset.url=url;e.src=url;placeSel();e.style.display='block';stageUi()
+ }catch(err){toast('出错了：'+err.message)}finally{pvBusy=false;if(pvAgain){pvAgain=false;preview()}}}
+function stageUi(){const on=staged.length>0;$('stageBar').hidden=!on;if(!on)return
+ const tot=pvInfo?pvInfo.size[0]*pvInfo.size[1]:1,pct=pvInfo?(100*pvInfo.total/tot):0,t=targetName()||'（还没选要改成什么）'
+ $('stageTxt').innerHTML='已选 <b>'+staged.length+'</b> 处，共 <b>'+pct.toFixed(pct<.1?3:1)+'%</b>，将'+(type==='hair'?'设为 ':'改成 ')+'<b>'+t+'</b>。'
+ hint('<b>选区预览</b>（还没修改）：已选 '+staged.length+' 处 '+pct.toFixed(pct<.1?3:1)+'%。继续点可以加选，拖「容差」扩大 / 缩小。<button id="hOk" style="margin:0 6px">✓ 确认修改</button><button id="hNo">取消</button>　<kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 取消 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 去掉上一块')
+ $('hOk').onclick=confirmStage;$('hNo').onclick=()=>clearStage()}
+function clearStage(quiet){staged=[];pvInfo=null;$('sel').style.display='none';$('stageBar').hidden=true;if(!quiet)updateHint()}
+function confirmStage(){if(!staged.length)return;if(!targetName()||boxMode){toast('先在左边选「要改成什么」',false);return}
+ const ops2=staged.map(withTarget);clearStage(true);edit(ops2)}
+$('stageOk').onclick=confirmStage;$('stageNo').onclick=()=>clearStage();$('stagePop').onclick=()=>{staged.pop();preview()}
+function retol(v){$('tol').value=Math.max(2,Math.min(120,v));$('tolV').textContent=$('tol').value
+ if(staged.some(o=>o.tool==='region'||o.tool==='match')){for(const o of staged)if(o.tool==='region'||o.tool==='match')o.tol=+$('tol').value;clearTimeout(retol.t);retol.t=setTimeout(preview,120)}}
+$('tol').oninput=()=>retol(+$('tol').value);$('tolPlus').onclick=()=>retol(+$('tol').value+8);$('tolMinus').onclick=()=>retol(+$('tol').value-8)
+window.addEventListener('resize',()=>{if($('sel').style.display==='block')placeSel()})
 // ---------- painting
 let stroke=null
 function rel(e){const r=$('pic').getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,r}}
-function opFor(p){const o={tool:mode,x:p.x,y:p.y,radius:+$('radius').value,tol:+$('tol').value}
- if(type==='body'&&$('channel').value){o.channel=$('channel').value;o.value=Math.max(0,Math.min(255,+$('amount').value));o.id=0}else{o.channel='ID';o.id=what;o.value=0};return o}
+function opFor(p){return selOp(p)}
 $('pic').onpointerdown=e=>{if(!ready||busy)return
  if(boxMode){const p=rel(e);e.preventDefault();const c=q=>({x:Math.min(1,Math.max(0,q.x)),y:Math.min(1,Math.max(0,q.y))});drag={a:c(p),b:c(p),c};$('pic').setPointerCapture(e.pointerId);boxDraw(drag.a,drag.b);return}
  if(!targetName()){toast('先在左边选「要改成什么」，再点图',false);return}
  const p=rel(e);if(p.x<0||p.y<0||p.x>1||p.y>1)return;e.preventDefault()
- if(mode==='brush'){stroke=[opFor(p)];$('pic').setPointerCapture(e.pointerId)}else edit([opFor(p)])}
+ if(mode==='brush'){stroke=[opFor(p)];$('pic').setPointerCapture(e.pointerId)}else{staged.push(opFor(p));preview()}}
 $('pic').onpointermove=e=>{const p=rel(e),c=$('cursor');if(drag){drag.b=drag.c(p);boxDraw(drag.a,drag.b);c.style.display='none';return}
  if(ready&&mode==='brush'&&!boxMode&&targetName()){const px=+$('radius').value/100*Math.max($('pic').naturalWidth,$('pic').naturalHeight)*(p.r.width/$('pic').naturalWidth)
   c.style.display='block';c.style.width=c.style.height=2*px+'px';c.style.left=(p.x*p.r.width-px)+'px';c.style.top=(p.y*p.r.height-px)+'px'}else c.style.display='none'
  $('pic').style.cursor=ready&&targetName()?(mode==='brush'&&!boxMode?'none':'crosshair'):'default'
  if(stroke){const last=stroke[stroke.length-1],gap=+$('radius').value/100*.6;if(Math.hypot(p.x-last.x,p.y-last.y)>gap)stroke.push(opFor(p))}}
 $('pic').onpointerleave=()=>$('cursor').style.display='none'
-$('pic').onpointerup=()=>{if(drag){const d=drag;drag=null;boxDraw(null);const r={x0:Math.min(d.a.x,d.b.x),y0:Math.min(d.a.y,d.b.y),x1:Math.max(d.a.x,d.b.x),y1:Math.max(d.a.y,d.b.y)}
+$('pic').onpointerup=()=>{if(stroke&&!drag){const s=stroke;stroke=null;staged.push(...s);preview();return}
+ if(drag){const d=drag;drag=null;boxDraw(null);const r={x0:Math.min(d.a.x,d.b.x),y0:Math.min(d.a.y,d.b.y),x1:Math.max(d.a.x,d.b.x),y1:Math.max(d.a.y,d.b.y)}
   if((r.x1-r.x0)*$('pic').naturalWidth<4||(r.y1-r.y0)*$('pic').naturalHeight<4){toast('框太小了，按住鼠标拖出一个框',false);return}
   edit(boxOps(r),'box');return}
  if(stroke){const s=stroke;stroke=null;edit(s)}}
 // ---------- controls
-$('undo').onclick=()=>{if(!ops.length)return;future.push(ops.pop());run().then(()=>toast('已撤销',false))}
+$('undo').onclick=()=>{if(staged.length){staged.pop();preview();return}if(!ops.length)return;future.push(ops.pop());run().then(()=>toast('已撤销',false))}
 $('redo').onclick=()=>{if(!future.length)return;ops.push(future.pop());run()}
-$('reset').onclick=()=>{if(!ops.length)return;future=[];ops=[];run().then(()=>toast('已清除全部修正',false))}
+$('reset').onclick=()=>{clearStage(true);if(!ops.length)return;future=[];ops=[];run().then(()=>toast('已清除全部修正',false))}
 $('toastUndo').onclick=()=>{$('toast').style.display='none';$('undo').onclick()}
 for(const k of['shadow','shine','smooth','clean','aa','tint','skinamt','speck']){$(k).oninput=()=>$(k+'V').textContent=$(k).value+'%';$(k).onchange=run}
-for(const k of['radius','tol'])$(k).oninput=buildModes
+$('radius').oninput=buildModes
 $('preset').onchange=()=>{fillPreset();run()};for(const k of['dark_r','base_g','hi_b','alpha','highlight','engine','detail','profile','keep','skin','body_hi','body_g'])$(k).onchange=run
 $('channel').onchange=()=>{if($('channel').value){what=-1;buildWhats()};updateHint()};$('amount').onchange=updateHint
 for(const e of document.querySelectorAll('.type'))e.onclick=()=>{setType(e.dataset.t);if($('file').files.length){ops=[];future=[];run()}}
@@ -295,7 +328,7 @@ $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};$('
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length){$('file').files=e.dataTransfer.files;loaded()}}
 $('file').onchange=loaded;$('old').onchange=()=>{ops=[];run()}
 async function loaded(){const f=$('file').files[0];if(!f)return;const n=f.name.toLowerCase();if(/hair/.test(n))setType('hair');else if(/body|cloth/.test(n))setType('body')
- $('drop').innerHTML='<b>'+f.name+'</b><br><small>点击换一张</small>';ops=[];future=[];banner.closed=false;tab='Overlay';scale=0
+ clearStage(true);$('drop').innerHTML='<b>'+f.name+'</b><br><small>点击换一张</small>';ops=[];future=[];banner.closed=false;tab='Overlay';scale=0
  colorHash=await sha(f)
  if(pendingProject){const p=pendingProject;pendingProject=null;$('projTip').textContent=''
   if(p.color_sha256&&colorHash&&p.color_sha256!==colorHash){if(!confirm('这张 Color 和工程记录的不是同一张图（工程里是 '+(p.color_name||'?')+'）。修正位置可能对不上，仍然套用吗？')){run();return}}
@@ -306,7 +339,9 @@ async function loaded(){const f=$('file').files[0];if(!f)return;const n=f.name.t
   $('autoYes').onclick=()=>{b.style.display='none';restore(saved);run().then(()=>toast('已恢复 '+ops.length+' 次修正',false))};$('autoNo').onclick=()=>{b.style.display='none'}}}
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return
  if(e.code==='Space'){e.preventDefault();peek(true)}
- else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').onclick()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(staged.length){staged.pop();preview()}else $('undo').onclick()}
+ else if(e.key==='Enter'&&staged.length){e.preventDefault();confirmStage()}
+ else if(e.key==='Escape'&&staged.length){e.preventDefault();clearStage()}
  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('redo').onclick()}
  else if(e.key==='['||e.key===']'){$('radius').value=+$('radius').value+(e.key===']'?.3:-.3);buildModes()}})
 document.addEventListener('keyup',e=>{if(e.code==='Space')peek(false)})

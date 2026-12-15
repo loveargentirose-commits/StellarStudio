@@ -104,6 +104,19 @@ def similar(rgb, x, y, tol=28):
 
 def region(rgb, x, y, tol=16):
     """Connected area around (x, y) whose colour stays within tol of the clicked pixel."""
-    near = np.abs(rgb.astype(np.int16) - rgb[y, x].astype(np.int16)).max(2) <= tol
-    lab, k = label(near)
-    return lab == lab[y, x]
+    # 0.8: label a window around the click first and grow it only while the piece touches the
+    # window edge (same result as labelling the whole image, much faster for small pieces).
+    h, w = rgb.shape[:2]
+    seed = rgb[y, x].astype(np.int16)
+    r = 256
+    while True:
+        y0, y1, x0, x1 = max(0, y - r), min(h, y + r + 1), max(0, x - r), min(w, x + r + 1)
+        near = np.abs(rgb[y0:y1, x0:x1].astype(np.int16) - seed).max(2) <= tol
+        lab, k = label(near)
+        m = lab == lab[y - y0, x - x0]
+        full = y0 == 0 and x0 == 0 and y1 == h and x1 == w
+        edge = (m[0].any() and y0 > 0) or (m[-1].any() and y1 < h) or (m[:, 0].any() and x0 > 0) or (m[:, -1].any() and x1 < w)
+        if full or not edge:
+            out = np.zeros((h, w), bool); out[y0:y1, x0:x1] = m
+            return out
+        r *= 4
