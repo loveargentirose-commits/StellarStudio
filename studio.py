@@ -108,8 +108,16 @@ def op_mask(rgb,op,w,h):
  """Selection for one edit. Returns (slice, bool mask within slice).
  brush: circle; match: same colour anywhere; region: connected same colour (click = whole piece);
  similar: every sparkle like the clicked one; decor: all suggested sparkles."""
- x,y0=min(w-1,max(0,int(op['x']*w))),min(h-1,max(0,int(op['y']*h)))
  tool=op.get('tool','brush');full=np.s_[:,:]
+ if tool!='combo':x,y0=min(w-1,max(0,int(op['x']*w))),min(h-1,max(0,int(op['y']*h)))
+ if tool=='combo':
+  # 0.8.2: one material's selection built from ordered add / subtract clicks
+  sel=np.zeros((h,w),bool)
+  for part in op.get('parts',[]):
+   ps,pm=op_mask_cached(rgb,part,w,h,op.get('_key'))
+   if part.get('sign',1)<0:sel[ps]&=~pm
+   else:sel[ps]|=pm
+  return full,sel
  if tool=='rect':
   # 0.8: box selection (x, y) to (x2, y2), fractions of the image size
   x2,y2=min(w-1,max(0,int(op.get('x2',op['x'])*w))),min(h-1,max(0,int(op.get('y2',op['y'])*h)))
@@ -130,10 +138,10 @@ def op_mask(rgb,op,w,h):
 op_cache={}
 def op_mask_cached(rgb,op,w,h,img_key):
  """Each edit's selection is computed once per image; replaying earlier edits is then cheap."""
- k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','x2','y2','radius','tol')},sort_keys=True))
+ k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','x2','y2','radius','tol','parts')},sort_keys=True))
  hit=op_cache.get(k)
  if hit is None:
-  s,m=op_mask(rgb,op,w,h)
+  s,m=op_mask(rgb,dict(op,_key=img_key) if op.get('tool')=='combo' else op,w,h)
   if len(op_cache)>60:op_cache.clear()
   op_cache[k]=hit=(s,np.packbits(m),m.shape)
  s,p,shape=hit
@@ -427,22 +435,29 @@ def run(files,opt):
  return views,dict(op_px=opt.get('op_px',[]),decor=opt.get('decor_count',0),silver=opt['silver'],names=silverNames if opt['silver'] else None,size=im.size,counts=np.bincount(k.flatten(),minlength=8).tolist(),hair_values=opt.get('hair_values'),engine=opt.get('engine_used'))
 def preview(img,opt):
  """0.8: selection preview. Only the selection masks are computed (no LightMap); the result is a
- small transparent PNG drawn over the picture, plus the pixel count of every selection."""
+ small transparent PNG drawn over the picture. 0.8.2: several pending materials, each a list of
+ add / subtract clicks, drawn in their own colours (later ones on top, as they will be applied)."""
  fk=hashlib.sha1(img).digest()
  if decoded.get('k')!=fk:
   im0=Image.open(io.BytesIO(img));im0.load();decoded.clear();decoded['k']=fk;decoded['im']=im0
  if 'rgb' not in decoded:decoded['rgb']=np.asarray(decoded['im'].convert('RGB'))
- rgb=decoded['rgb'];h,w=rgb.shape[:2];sel=np.zeros((h,w),bool);px=[]
- for op in opt.get('ops',[]):
-  s,m=op_mask_cached(rgb,op,w,h,('pv',fk));sel[s]|=m;px.append(int(m.sum()))
+ rgb=decoded['rgb'];h,w=rgb.shape[:2]
+ groups=opt.get('groups') or [{'parts':opt.get('ops',[]),'color':opt.get('color','7fe0c4')}]
  f=max(1,int(np.ceil(max(w,h)/1024)))
- small=Image.fromarray(sel.astype(np.uint8)*255).reduce(f) if f>1 else Image.fromarray(sel.astype(np.uint8)*255)
- a=np.asarray(small);on=a>0
- edge=on&~(np.asarray(small.filter(ImageFilter.MinFilter(3)))>0) if on.any() else on
- c=[int(opt.get('color','7fe0c4')[i:i+2],16) for i in (0,2,4)]
- out=np.zeros(a.shape+(4,),np.uint8);out[on,:3]=c;out[on,3]=150;out[edge]=(255,255,255,255)
+ out=None;px=[];union=np.zeros((h,w),bool)
+ for g in groups:
+  parts=[dict(p,sign=p.get('sign',1)) for p in g.get('parts',[])]
+  if not parts:px.append(0);continue
+  s_,m=op_mask_cached(rgb,{'tool':'combo','parts':parts},w,h,('pv',fk));px.append(int(m.sum()));union|=m
+  im=Image.fromarray(m.astype(np.uint8)*255);small=im.reduce(f) if f>1 else im
+  a=np.asarray(small)>0
+  if out is None:out=np.zeros(a.shape+(4,),np.uint8)
+  edge=a&~(np.asarray(small.filter(ImageFilter.MinFilter(3)))>0)
+  c=[int(g.get('color','7fe0c4')[i:i+2],16) for i in (0,2,4)]
+  out[a,:3]=c;out[a,3]=150;out[edge]=(255,255,255,255)
+ if out is None:out=np.zeros(((h+f-1)//f,(w+f-1)//f,4),np.uint8)
  b=io.BytesIO();Image.fromarray(out).save(b,'PNG',compress_level=1)
- return b.getvalue(),dict(px=px,total=int(sel.sum()),size=[w,h])
+ return b.getvalue(),dict(px=px,total=int(union.sum()),size=[w,h])
 token=secrets.token_hex(20);cache={}
 class Handler(BaseHTTPRequestHandler):
  def send(self,b,m='image/png',status=200):
