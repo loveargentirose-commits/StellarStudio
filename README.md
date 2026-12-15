@@ -79,6 +79,8 @@
 可以只改 G、只改 B，或两个一起改；撤销、重做和保存工程都照常。**框尽量只框住要统一的那一块**，框得太大会把旁边原本正确的明暗也抹平。
 
 ![框选重判](docs/images/ui-box.jpg)
+<img width="606" height="1293" alt="a5f751042f34788c56aa79b55381b224" src="https://github.com/user-attachments/assets/8dda437d-61b3-45af-8efb-b5e122102a38" />
+
 
 ![左起：Color、0.7 直出、0.8 直出（自动去碎点）、0.8 框选整块统一](docs/images/box-unify.jpg)
 
@@ -117,6 +119,8 @@
 **0.7.1 修复的严重问题**：旧版 Apply.py 套用后身体在渲染里变成灰模（中间）。现在已修复（右）。
 
 ![Apply.py 修复前后](docs/images/apply-fix-check.jpg)
+<img width="1164" height="1418" alt="1c2f4de48a3efd6aaadad209fa9f1c60" src="https://github.com/user-attachments/assets/6e8d16f3-2cd2-40ed-a67d-cbe9df9a99ce" />
+
 
 详细数据见 [docs/validation](docs/validation)：`acceptance-0.7.1.md`（验收）、`body-0.7.md`（训练与留一验证）、`speed-0.7.1.md`（速度）。
 
