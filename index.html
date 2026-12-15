@@ -47,6 +47,9 @@ section{display:flex;flex-direction:column;min-width:0}
 #stage{position:relative;flex:1;overflow:auto;background:radial-gradient(#283242 1px,transparent 1px) 0 0/17px 17px;display:grid;place-items:safe center}
 #wrap{position:relative;line-height:0}
 #pic{display:block;max-width:calc(100vw - 380px);max-height:calc(100vh - 175px)}
+#boxRect{position:absolute;pointer-events:none;border:2px dashed #7fe0c4;background:#7fe0c422;display:none}
+.boxsec{border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin:4px 0 12px}
+#boxOn{width:100%;padding:8px;font-weight:bold}#boxOn.on{background:var(--acc);color:#10251f;border-color:var(--acc)}
 #cursor{position:absolute;pointer-events:none;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000a;display:none}
 #empty{text-align:center;color:var(--sub);line-height:1.9}#empty b{font-size:20px;color:var(--text)}
 #busy{position:absolute;inset:0;display:none;place-items:center;background:#0b0f1699;font-size:16px}
@@ -59,7 +62,7 @@ section{display:flex;flex-direction:column;min-width:0}
 kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
 [hidden]{display:none!important}
 </style>
-<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.7.1 · 光照贴图</small>
+<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.8 · 光照贴图</small>
 <div id="steps"><span data-s="1">① 选贴图</span><span data-s="2">② 看结果</span><span data-s="3">③ 修正</span><span data-s="4">④ 导出</span></div>
 <span id="status">本机处理，不联网</span><button id="help" title="使用说明">? 使用说明</button></header>
 <main><aside>
@@ -80,6 +83,12 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 <div class="legend" id="legend"></div></div>
 
 <div class="card" id="cFix" hidden><h3><span class="n">3</span>局部修正</h3>
+<div class="boxsec"><div class="tip"><b>框选重判阴影 / 高光</b>（推荐先用）：一块本该深浅一致的地方出现碎点、斑块时，框住它重新判定。</div>
+<button id="boxOn">⬚ 框选一块区域</button>
+<div id="boxOpts"><div class="seg" id="boxAct"><button data-a="unify">整块统一</button><button data-a="despeckle">只去碎点</button><button data-a="value">指定值</button></div>
+<div class="seg" id="boxCh"><button data-c="GB">G 和 B</button><button data-c="G">只改 G 阴影</button><button data-c="B">只改 B 高光</button></div>
+<div class="grid2" id="boxVals"><select id="boxG"></select><select id="boxB"></select></div>
+<div class="tip" id="boxTip"></div></div></div>
 <div class="tip"><b>第一步</b>：选「要改成什么」。</div>
 <div class="grid4" id="whats"></div>
 <details id="rawBox"><summary>直接写通道数值（高级）</summary><div class="tip">选一个通道和数值，之后点到的区域会直接写成这个值。</div>
@@ -107,6 +116,7 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 <label class="sl">皮肤明暗<select id="skin" style="width:100%"><option value="flat">平涂：G 固定 100（多数官方角色，如桂乃芬、三月七）</option><option value="gradient">渐变：按原图深浅 G 89–172（万敌、手绘法）</option><option value="off">不单独处理皮肤（0.4 做法）</option></select></label>
 <div class="tip">皮肤写成第 1 组材质、Alpha=5（约 2% 透明度），纹身跟着皮肤走，睫毛、嘴等深色小部位是红色（G=0）。</div>
 <label class="sl">皮肤识别范围 <span id="skinamtV">100%</span><input type="range" id="skinamt" min="20" max="180" value="100"></label><div class="ends"><span>只认把握大的</span><span>认得更多</span></div>
+<label class="sl">阴影 / 高光去碎点 <span id="speckV">100%</span><input type="range" id="speck" min="0" max="200" value="100"></label><div class="ends"><span>不处理</span><span>去得更多</span></div>
 <label class="sl">清理碎点 <span id="cleanV">100%</span><input type="range" id="clean" min="0" max="180" value="100"></label><div class="ends"><span>保留细纹</span><span>更干净</span></div>
 <label class="tip"><input type="checkbox" id="detail" checked> 保护原图细线和窄高光</label>
 </div>
@@ -131,7 +141,7 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 <div id="bar"><div class="seg" id="tabs"></div><span style="flex:1"></span><button id="peek" title="或按住空格">按住看原图</button><button id="zoom">适应窗口</button></div>
 <div id="hint" class="idle">从左侧开始：选类型，拖入 Color 贴图。</div>
 <div id="stage"><div id="empty"><b>还没有图片</b><br>把 Color 贴图拖到左侧框里<br>软件会自动生成光照贴图初稿，之后可以点图修正</div>
-<div id="wrap" hidden><img id="pic" alt=""><div id="cursor"></div></div>
+<div id="wrap" hidden><img id="pic" alt=""><div id="cursor"></div><div id="boxRect"></div></div>
 <div id="busy"><div>正在生成…</div></div></div>
 </section></main>
 
@@ -161,19 +171,20 @@ function toast(msg,undo){$('toastMsg').textContent=msg;$('toastUndo').hidden=!un
 function hex(c){return'#'+c.map(v=>(+v).toString(16).padStart(2,'0')).join('')}
 function setType(t){type=t;for(const e of document.querySelectorAll('.type'))e.classList.toggle('on',e.dataset.t===t)
  const hair=t==='hair';$('hairOnly').hidden=$('hairAdv').hidden=$('smoothBox').hidden=!hair;$('bodyOnly').hidden=$('bodyAdv').hidden=hair;$('rawBox').hidden=hair
- if(hair&&$('dark_r').value==='')fillPreset();what=-1;buildWhats();buildModes();buildTabs()}
+ if(hair&&$('dark_r').value==='')fillPreset();what=-1;buildWhats();buildModes();buildTabs();if(window.__box){boxMode=false;buildBox()}}
 function fillPreset(){presets[$('preset').value].forEach((v,i)=>$(['dark_r','base_g','hi_b','alpha'][i]).value=v)}
 function buildTabs(){$('tabs').innerHTML='';for(const [k,l] of views){if(k==='ID'&&type==='hair')continue;const b=document.createElement('button');b.textContent=l;b.className=k===tab?'on':'';b.onclick=()=>{tab=k;buildTabs();show()};$('tabs').append(b)}}
 function buildWhats(){const list=type==='hair'?hairWhats:names.map((n,i)=>[ '这是'+n,bodyColors[i],''])
  $('whats').innerHTML=list.map(([n,c,t],i)=>'<button class="what'+(i===what?' on':'')+'" data-i="'+i+'" title="'+t+'"><i style="background:#'+c+'"></i>'+n+'</button>').join('')
- for(const b of $('whats').children)b.onclick=()=>{what=+b.dataset.i;if($('channel'))$('channel').value='';buildWhats();updateHint()}}
+ for(const b of $('whats').children)b.onclick=()=>{what=+b.dataset.i;boxMode=false;buildBox();if($('channel'))$('channel').value='';buildWhats();updateHint()}}
 function buildModes(){const ms=type==='hair'?['region','brush','match','similar']:['region','brush','match'];if(!ms.includes(mode))mode='region'
  $('modes').innerHTML=ms.map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+modeInfo[m][0]+'</button>').join('')
  for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.m;buildModes();updateHint()}
  $('modeTip').textContent=modeInfo[mode][1];$('radiusBox').hidden=mode!=='brush';$('tolBox').hidden=!(mode==='region'||mode==='match')
  $('radiusV').textContent=(+$('radius').value).toFixed(1)+'%';$('tolV').textContent=$('tol').value}
-function targetName(){if(type==='body'&&$('channel').value)return'直接写 '+$('channel').value+'='+$('amount').value;if(what<0)return'';return type==='hair'?hairWhats[what][0]:'「'+names[what]+'」'}
+function targetName(){if(boxMode)return'框选';if(type==='body'&&$('channel').value)return'直接写 '+$('channel').value+'='+$('amount').value;if(what<0)return'';return type==='hair'?hairWhats[what][0]:'「'+names[what]+'」'}
 function updateHint(){if(!ready){return}
+ if(boxMode){hint('现在：在图上<b>按住拖出一个框</b>，松手后框里的'+boxDesc()+'。　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销 · 按住 <kbd>空格</kbd> 看原图');return}
  const t=targetName();if(!t){hint('<b>图看起来不对？</b>先在左边「局部修正」里选要改成什么，再点图。现在点图不会修改任何东西。',true);return}
  const how={region:'<b>点击</b>图上一块区域，相连的同色整块',brush:'<b>点击或按住拖动</b>，圆圈里的地方',match:'<b>点击</b>一个颜色，全图颜色接近的地方',similar:'<b>点击</b>一个星星/闪光，全部同类装饰'}[mode]
  hint('现在：'+how+'会'+(type==='hair'?'「'+t+'」':'改成'+t)+'。　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销 · 按住 <kbd>空格</kbd> 看原图')}
@@ -185,7 +196,7 @@ function legend(info){const tot=info.size[0]*info.size[1],pct=i=>(100*info.count
  else{$('legend').innerHTML='<div class="tip">颜色薄层 = 材质分区（决定用哪组高光参数），变暗 = 阴影，偏粉 = 容易出高光（金属、宝石）。要单独看可切到「G 阴影」「B 高光」「材质分区」。</div>'+names.map((n,i)=>info.counts[i]?'<div><i style="background:#'+bodyColors[i]+'"></i>第 '+(info.silver?i+1:[2,1,3,4,5,6,7,8][i])+' 组 '+n+'<em>'+pct(i)+'</em></div>':'').join('')+'<div class="tip">皮肤认错了或漏了：在「局部修正」选「这是皮肤」或别的材质，用「点一下选一整块」点那块；也可以调「皮肤识别范围」。</div>'}}
 // ---------- server
 function options(){let o={hair:type==='hair',keep:$('keep').checked,ops,profile:$('profile').value,detail:+$('detail').checked,preset:$('preset').value,engine:$('engine').value,highlight:$('highlight').checked}
- for(const k of['shadow','shine','tint','clean','aa','smooth','skinamt'])o[k]=+$(k).value/100;o.skin=$('skin').value;o.body_hi=$('body_hi').value;o.body_g=$('body_g').value
+ for(const k of['shadow','shine','tint','clean','aa','smooth','skinamt','speck'])o[k]=+$(k).value/100;o.skin=$('skin').value;o.body_hi=$('body_hi').value;o.body_g=$('body_g').value
  if(type==='hair')for(const k of['dark_r','base_g','hi_b','alpha'])if($(k).value!=='')o[k]=+$(k).value
  return o}
 let pending=false
@@ -207,7 +218,7 @@ function banner(info){const b=$('banner');if(type!=='hair'||!info.decor||ops.som
 async function edit(newOps,label){ops.push(...newOps);future=[];const info=await run();if(!info)return
  const px=info.op_px.slice(-newOps.length).reduce((a,b)=>a+b,0),tot=info.size[0]*info.size[1]
  if(px===0){toast(newOps[0].tool==='similar'?'这里没找到星星/闪光装饰，换个位置点，或改用「全图同色」':'没有选中任何像素，试试调大「颜色差」',false);ops.splice(-newOps.length);run();return}
- toast('已把 '+(100*px/tot).toFixed(px/tot<.001?3:1)+'% 的区域'+(label?'设为高光':(type==='hair'?targetName():'改成'+targetName())),true)}
+ toast('已把 '+(100*px/tot).toFixed(px/tot<.001?3:1)+'% 的区域'+(label==='box'?'重新判定：'+boxDesc():label?'设为高光':(type==='hair'?targetName():'改成'+targetName())),true)}
 // ---------- view
 function show(){buildTabs();if(rev)$('pic').src=tab+'?'+rev}
 function zoom(){const im=$('pic');if(!scale){im.style.maxWidth='';im.style.maxHeight='';im.style.width=''}else{im.style.maxWidth=im.style.maxHeight='none';im.style.width=im.naturalWidth*scale+'px'}
@@ -215,27 +226,66 @@ function zoom(){const im=$('pic');if(!scale){im.style.maxWidth='';im.style.maxHe
 $('zoom').onclick=()=>{scale=scale===0?1:scale===1?3:0;zoom()};$('pic').onload=zoom
 let peeking=false;function peek(on){if(!ready||on===peeking)return;peeking=on;$('pic').src=(on?'Color':tab)+'?'+rev}
 $('peek').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);peek(true)};$('peek').onlostpointercapture=()=>peek(false)
+
+// ---------- 0.8 box re-judge
+let boxMode=false,boxAct='unify',boxCh='GB',drag=null
+const boxValues={body:{G:[['0','G 常暗（0）'],['65','G 较暗（65）'],['100','G 正常（100）'],['130','G 偏亮（130）']],B:[['0','B 无高光（0）'],['75','B 弱高光（75）'],['120','B 中高光（120）'],['155','B 强高光（155）']]},
+ hair:{G:[['0','阴影区'],['1','受光区']],B:[['3','无高光'],['2','有高光']]}}
+function boxDesc(){const ch={GB:'阴影和高光',G:'阴影（G）',B:'高光（B）'}[boxCh]
+ if(boxAct==='unify')return ch+'按材质统一成框里最多的那个值'
+ if(boxAct==='despeckle')return ch+'去掉小碎点，大块明暗保留'
+ const v=[];if(boxCh.includes('G'))v.push($('boxG').selectedOptions[0].text);if(boxCh.includes('B'))v.push($('boxB').selectedOptions[0].text);return'全部设为 '+v.join('、')}
+function buildBox(){$('boxOn').classList.toggle('on',boxMode);$('boxOn').textContent=boxMode?'✓ 框选中：在右边图上拖出一个框（再点一次退出）':'⬚ 框选一块区域'
+ for(const b of $('boxAct').children)b.classList.toggle('on',b.dataset.a===boxAct)
+ for(const b of $('boxCh').children)b.classList.toggle('on',b.dataset.c===boxCh)
+ const t=type==='hair'?'hair':'body'
+ for(const c of['G','B']){const sel=$('box'+c),keep=sel.dataset.t===t?sel.value:null;if(sel.dataset.t!==t){sel.innerHTML=boxValues[t][c].map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');sel.dataset.t=t;sel.value=t==='hair'?boxValues[t][c][0][0]:(c==='G'?'100':'0')}
+  sel.disabled=!boxCh.includes(c)}
+ $('boxVals').hidden=boxAct!=='value'
+ $('boxTip').textContent={unify:'整块统一：框里每种材质各自取最多的那个值，纹样、笔触造成的碎点和斑块会一起消失。描边线不受影响。',despeckle:'只去碎点：保留大块的明暗结构，只抹掉零星的小点。适合大体对、只是有毛刺的地方。',value:'指定值：框里直接写成选定的值。'}[boxAct]
+ updateHint()}
+$('boxOn').onclick=()=>{boxMode=!boxMode;if(boxMode){what=-1;$('channel').value='';buildWhats()}buildBox()}
+for(const b of $('boxAct').children)b.onclick=()=>{boxAct=b.dataset.a;buildBox()}
+for(const b of $('boxCh').children)b.onclick=()=>{boxCh=b.dataset.c;buildBox()}
+$('boxG').onchange=$('boxB').onchange=updateHint
+window.__box=true;buildBox()
+function boxOps(r){const base={tool:'rect',x:r.x0,y:r.y0,x2:r.x1,y2:r.y1}
+ if(boxAct!=='value')return[{...base,action:boxAct,ch:boxCh,channel:'ID',id:0,value:0}]
+ const out=[]
+ for(const c of['G','B'])if(boxCh.includes(c)){const v=+$('box'+c).value
+  out.push(type==='hair'?{...base,channel:'ID',id:v,value:0}:{...base,channel:c,value:v,id:0})}
+ return out}
+function boxDraw(a,b){const r=$('pic').getBoundingClientRect(),e=$('boxRect')
+ if(!a){e.style.display='none';return}
+ const x0=Math.min(a.x,b.x),y0=Math.min(a.y,b.y);e.style.display='block'
+ e.style.left=x0*r.width+'px';e.style.top=y0*r.height+'px'
+ e.style.width=Math.abs(b.x-a.x)*r.width+'px';e.style.height=Math.abs(b.y-a.y)*r.height+'px'}
 // ---------- painting
 let stroke=null
 function rel(e){const r=$('pic').getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,r}}
 function opFor(p){const o={tool:mode,x:p.x,y:p.y,radius:+$('radius').value,tol:+$('tol').value}
  if(type==='body'&&$('channel').value){o.channel=$('channel').value;o.value=Math.max(0,Math.min(255,+$('amount').value));o.id=0}else{o.channel='ID';o.id=what;o.value=0};return o}
-$('pic').onpointerdown=e=>{if(!ready||busy)return;if(!targetName()){toast('先在左边选「要改成什么」，再点图',false);return}
+$('pic').onpointerdown=e=>{if(!ready||busy)return
+ if(boxMode){const p=rel(e);e.preventDefault();const c=q=>({x:Math.min(1,Math.max(0,q.x)),y:Math.min(1,Math.max(0,q.y))});drag={a:c(p),b:c(p),c};$('pic').setPointerCapture(e.pointerId);boxDraw(drag.a,drag.b);return}
+ if(!targetName()){toast('先在左边选「要改成什么」，再点图',false);return}
  const p=rel(e);if(p.x<0||p.y<0||p.x>1||p.y>1)return;e.preventDefault()
  if(mode==='brush'){stroke=[opFor(p)];$('pic').setPointerCapture(e.pointerId)}else edit([opFor(p)])}
-$('pic').onpointermove=e=>{const p=rel(e),c=$('cursor');
- if(ready&&mode==='brush'&&targetName()){const px=+$('radius').value/100*Math.max($('pic').naturalWidth,$('pic').naturalHeight)*(p.r.width/$('pic').naturalWidth)
+$('pic').onpointermove=e=>{const p=rel(e),c=$('cursor');if(drag){drag.b=drag.c(p);boxDraw(drag.a,drag.b);c.style.display='none';return}
+ if(ready&&mode==='brush'&&!boxMode&&targetName()){const px=+$('radius').value/100*Math.max($('pic').naturalWidth,$('pic').naturalHeight)*(p.r.width/$('pic').naturalWidth)
   c.style.display='block';c.style.width=c.style.height=2*px+'px';c.style.left=(p.x*p.r.width-px)+'px';c.style.top=(p.y*p.r.height-px)+'px'}else c.style.display='none'
- $('pic').style.cursor=ready&&targetName()?(mode==='brush'?'none':'crosshair'):'default'
+ $('pic').style.cursor=ready&&targetName()?(mode==='brush'&&!boxMode?'none':'crosshair'):'default'
  if(stroke){const last=stroke[stroke.length-1],gap=+$('radius').value/100*.6;if(Math.hypot(p.x-last.x,p.y-last.y)>gap)stroke.push(opFor(p))}}
 $('pic').onpointerleave=()=>$('cursor').style.display='none'
-$('pic').onpointerup=()=>{if(stroke){const s=stroke;stroke=null;edit(s)}}
+$('pic').onpointerup=()=>{if(drag){const d=drag;drag=null;boxDraw(null);const r={x0:Math.min(d.a.x,d.b.x),y0:Math.min(d.a.y,d.b.y),x1:Math.max(d.a.x,d.b.x),y1:Math.max(d.a.y,d.b.y)}
+  if((r.x1-r.x0)*$('pic').naturalWidth<4||(r.y1-r.y0)*$('pic').naturalHeight<4){toast('框太小了，按住鼠标拖出一个框',false);return}
+  edit(boxOps(r),'box');return}
+ if(stroke){const s=stroke;stroke=null;edit(s)}}
 // ---------- controls
 $('undo').onclick=()=>{if(!ops.length)return;future.push(ops.pop());run().then(()=>toast('已撤销',false))}
 $('redo').onclick=()=>{if(!future.length)return;ops.push(future.pop());run()}
 $('reset').onclick=()=>{if(!ops.length)return;future=[];ops=[];run().then(()=>toast('已清除全部修正',false))}
 $('toastUndo').onclick=()=>{$('toast').style.display='none';$('undo').onclick()}
-for(const k of['shadow','shine','smooth','clean','aa','tint','skinamt']){$(k).oninput=()=>$(k+'V').textContent=$(k).value+'%';$(k).onchange=run}
+for(const k of['shadow','shine','smooth','clean','aa','tint','skinamt','speck']){$(k).oninput=()=>$(k+'V').textContent=$(k).value+'%';$(k).onchange=run}
 for(const k of['radius','tol'])$(k).oninput=buildModes
 $('preset').onchange=()=>{fillPreset();run()};for(const k of['dark_r','base_g','hi_b','alpha','highlight','engine','detail','profile','keep','skin','body_hi','body_g'])$(k).onchange=run
 $('channel').onchange=()=>{if($('channel').value){what=-1;buildWhats()};updateHint()};$('amount').onchange=updateHint
@@ -262,7 +312,7 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.
 document.addEventListener('keyup',e=>{if(e.code==='Space')peek(false)})
 for(const id of['single','pack'])$(id).onclick=()=>step(4)
 // ---------- projects
-const CTRL=['preset','highlight','engine','dark_r','base_g','hi_b','alpha','profile','aa','tint','skin','body_hi','body_g','skinamt','shadow','shine','smooth','clean','detail','keep']
+const CTRL=['preset','highlight','engine','dark_r','base_g','hi_b','alpha','profile','aa','tint','skin','body_hi','body_g','skinamt','shadow','shine','smooth','clean','speck','detail','keep']
 let colorHash='',pendingProject=null
 async function sha(file){try{const d=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
 function snapshot(){const c={};for(const k of CTRL){const e=$(k);c[k]=e.type==='checkbox'?e.checked:e.value}

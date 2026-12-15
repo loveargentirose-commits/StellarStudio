@@ -3,6 +3,8 @@ import detail,hashlib
 import hair as hairgen
 import decor
 import bodyskin,bodygb
+import clean
+SPECK=1  # 0.8 default speck cleanup strength (UI slider 0-2)
 import io,json,zipfile,secrets,webbrowser,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,HTTPServer
@@ -108,6 +110,11 @@ def op_mask(rgb,op,w,h):
  similar: every sparkle like the clicked one; decor: all suggested sparkles."""
  x,y0=min(w-1,max(0,int(op['x']*w))),min(h-1,max(0,int(op['y']*h)))
  tool=op.get('tool','brush');full=np.s_[:,:]
+ if tool=='rect':
+  # 0.8: box selection (x, y) to (x2, y2), fractions of the image size
+  x2,y2=min(w-1,max(0,int(op.get('x2',op['x'])*w))),min(h-1,max(0,int(op.get('y2',op['y'])*h)))
+  a,b=sorted((x,x2));c,d=sorted((y0,y2));s=np.s_[c:d+1,a:b+1]
+  return s,np.ones((d-c+1,b-a+1),bool)
  if tool=='match':
   d=np.abs(rgb.astype(np.int16)-rgb[y0,x].astype(np.int16)).max(2)
   return full,d<=op.get('tol',16)
@@ -123,7 +130,7 @@ def op_mask(rgb,op,w,h):
 op_cache={}
 def op_mask_cached(rgb,op,w,h,img_key):
  """Each edit's selection is computed once per image; replaying earlier edits is then cheap."""
- k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','radius','tol')},sort_keys=True))
+ k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','x2','y2','radius','tol')},sort_keys=True))
  hit=op_cache.get(k)
  if hit is None:
   s,m=op_mask(rgb,op,w,h)
@@ -150,6 +157,14 @@ def generate_hair(im,opt,old=None):
  opt['decor_count']=hair_memo['decor']
  for op in opt.get('ops',[]):
   s,m=op_mask_cached(rgb,op,w,h,key);op_px.append(int(m.sum()))
+  if op.get('action'):
+   # 0.8 box re-judge on the hair layers: G = shadow layer, B = highlight layer
+   for layer,c in ((dark,'G'),(hi,'B')):
+    if c not in op.get('ch','GB'):continue
+    sub=layer[s]
+    if op['action']=='unify':sub[m]=sub[m].mean()>.5
+    else:sub[:]=np.where(m,clean.speck(sub.astype(np.uint8)*255,m,clean.radius(w,h),.35,[128])>127,sub)
+   continue
   k=int(op.get('id',0))
   if k==0:dark[s][m]=True
   elif k==1:dark[s][m]=False
@@ -250,7 +265,7 @@ def generate(im,opt,old=None):
   alpha=np.asarray(old.getchannel('A'))
   if not hair:labels=np.minimum(alpha//32,7).astype(np.uint8);labels=labels.copy() if silver else swap01[labels]
  cache_key=(key,hashlib.sha256(alpha.tobytes()).digest() if inherit else None,
-            tuple(opt.get(k,1) for k in ('shadow','shine','clean','aa','detail','skinamt')),opt.get('skin','flat'),opt.get('body_hi','learned'),opt.get('body_g','learned'))
+            tuple(opt.get(k,1) for k in ('shadow','shine','clean','aa','detail','skinamt')),opt.get('speck',SPECK),opt.get('skin','flat'),opt.get('body_hi','learned'),opt.get('body_g','learned'))
  cached=base_cache.get(cache_key)
  if cached is None and opt.get('ops'):
   generate(im,dict(opt,ops=[]),old)
@@ -265,13 +280,12 @@ def generate(im,opt,old=None):
   labels=original_ids.copy()
  elif not hair and not inherit:labels=refine.clean_ids(refine.settle(labels,regions),rgb,opt)
  edited=np.zeros((h,w),bool)
- overrides={}
+ post=[]  # channel values and 0.8 box re-judge, applied in order on the finished map
  op_px=[];opt['op_px']=op_px
  for op in opt.get('ops',[]):
   channel=op.get('channel','ID')
-  if channel!='ID' and channel not in overrides:overrides[channel]=np.full((h,w),-1,np.int16)
   s,m=op_mask_cached(src,op,w,h,key);op_px.append(int(m.sum()))
-  if channel!='ID':overrides[channel][s][m]=op['value']
+  if op.get('action') or channel!='ID':post.append((op,s,m))
   else:labels[s][m]=op['id'];edited[s][m]=True
  for j in range(0,h,192):
   s=slice(j,j+192)
@@ -338,6 +352,7 @@ def generate(im,opt,old=None):
    fixed=bodygb.shadow_fix(G.astype(np.int16),gpl,~edited&(labels!=1))  # skin keeps its own flat G
    changed=fixed!=G
    out[:,:,1]=np.clip(np.where(changed,100+st*(fixed-100),G),0,255).astype(np.uint8)
+  if not hair and not silver:clean.clean_map(out,labels,opt.get('speck',SPECK),mask=labels!=1)  # 0.8 speck cleanup
   base_cache.clear();base_cache[cache_key]=(out.copy(),labels.copy())
  if not hair and not silver and opt.get('skin','flat')!='off':
   S=labels==1
@@ -357,8 +372,14 @@ def generate(im,opt,old=None):
     else:region_a=region
     out[:,:,n][region_a]=val[region_a].astype(np.uint8)
    labels[region]=1
- for channel,values in ([] if hair else overrides.items()):
-  m=values>=0;out[:,:,'RGB'.index(channel)][m]=values[m]
+ for op,s,m in ([] if hair else post):
+  sub=out[s]
+  if not op.get('action'):sub[:,:,'RGB'.index(op['channel'])][m]=op['value'];continue
+  keep=sub[:,:,0]>=128  # ink lines keep their values
+  for c in (1,2):
+   if 'GB'[c-1] not in op.get('ch','GB'):continue
+   if op['action']=='unify':sub[:,:,c]=clean.unify(sub[:,:,c],m,labels[s],keep,src[s])
+   else:sub[:,:,c]=np.where(m,clean.speck(sub[:,:,c],keep&m,clean.radius(w,h),.35,clean.BANDS[c]),sub[:,:,c])
  return Image.fromarray(out),labels
 def overlay(rgb,lm,k,hair):
  """Readable preview on top of the original: what the LightMap will do, not its raw colours.
