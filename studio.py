@@ -3,7 +3,7 @@ import detail,hashlib
 import hair as hairgen
 import decor
 import bodyskin,bodygb
-import clean
+import clean,markseg
 SPECK=1  # 0.8 default speck cleanup strength (UI slider 0-2)
 import io,json,zipfile,secrets,webbrowser,threading
 from pathlib import Path
@@ -109,7 +109,7 @@ def op_mask(rgb,op,w,h):
  brush: circle; match: same colour anywhere; region: connected same colour (click = whole piece);
  similar: every sparkle like the clicked one; decor: all suggested sparkles."""
  tool=op.get('tool','brush');full=np.s_[:,:]
- if tool!='combo':x,y0=min(w-1,max(0,int(op['x']*w))),min(h-1,max(0,int(op['y']*h)))
+ if tool not in('combo','seg'):x,y0=min(w-1,max(0,int(op['x']*w))),min(h-1,max(0,int(op['y']*h)))
  if tool=='combo':
   # 0.8.2: one material's selection built from ordered add / subtract clicks
   sel=np.zeros((h,w),bool)
@@ -118,6 +118,9 @@ def op_mask(rgb,op,w,h):
    if part.get('sign',1)<0:sel[ps]&=~pm
    else:sel[ps]|=pm
   return full,sel
+ if tool=='seg':
+  # 0.8.3: green / red marker points, solved together (markseg)
+  return full,markseg.segment(rgb,op.get('points',[]),op.get('tol',16))
  if tool=='rect':
   # 0.8: box selection (x, y) to (x2, y2), fractions of the image size
   x2,y2=min(w-1,max(0,int(op.get('x2',op['x'])*w))),min(h-1,max(0,int(op.get('y2',op['y'])*h)))
@@ -138,7 +141,7 @@ def op_mask(rgb,op,w,h):
 op_cache={}
 def op_mask_cached(rgb,op,w,h,img_key):
  """Each edit's selection is computed once per image; replaying earlier edits is then cheap."""
- k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','x2','y2','radius','tol','parts')},sort_keys=True))
+ k=(img_key,w,h,json.dumps({a:op.get(a) for a in ('tool','x','y','x2','y2','radius','tol','parts','points')},sort_keys=True))
  hit=op_cache.get(k)
  if hit is None:
   s,m=op_mask(rgb,dict(op,_key=img_key) if op.get('tool')=='combo' else op,w,h)
