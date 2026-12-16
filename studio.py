@@ -3,7 +3,7 @@ import detail,hashlib
 import hair as hairgen
 import decor
 import bodyskin,bodygb
-import clean,markseg
+import clean,markseg,collections
 SPECK=1  # 0.8 default speck cleanup strength (UI slider 0-2)
 import io,json,zipfile,secrets,webbrowser,threading
 from pathlib import Path
@@ -426,7 +426,7 @@ def run(files,opt):
  buf=io.BytesIO()
  with zipfile.ZipFile(buf,'w') as z:
   for name,b in data.items():z.writestr(name,b)
- views={'zip':buf.getvalue(),'map':data['LightMap.png'],'warm':data['Warm.png'],'cool':data['Cool.png']}
+ views={'zip':buf.getvalue(),'map':data['LightMap.png'],'warm':data['Warm.png'],'cool':data['Cool.png'],'settings':data['settings.json'],'apply':data['Apply.py']}
  # 0.7.1: the preview PNGs are encoded side by side (zlib runs outside the GIL); same bytes.
  rgb3=np.asarray(im.convert('RGBA'))[:,:,:3]
  todo=[('Overlay',lambda:overlay(rgb3,np.asarray(lm),k,hair)),('RGB',lambda:lm.convert('RGB')),('ID',lambda:Image.fromarray(palette[k]))]
@@ -461,6 +461,15 @@ def preview(img,opt):
  if out is None:out=np.zeros(((h+f-1)//f,(w+f-1)//f,4),np.uint8)
  b=io.BytesIO();Image.fromarray(out).save(b,'PNG',compress_level=1)
  return b.getvalue(),dict(px=px,total=int(union.sum()),size=[w,h])
+results=collections.OrderedDict()
+def run_cached(files,opt):
+ """0.9: batch mode switches between pictures; the last few finished results are kept, so going
+ back to a picture (same options and edits) shows it at once instead of generating it again."""
+ k=hashlib.sha1(files[0]).hexdigest()+hashlib.sha1(files[1]).hexdigest()+json.dumps(opt,sort_keys=True,default=str)
+ if k in results:results.move_to_end(k);return results[k]
+ r=run(files,opt);results[k]=r
+ while len(results)>4:results.popitem(last=False)
+ return r
 token=secrets.token_hex(20);cache={}
 class Handler(BaseHTTPRequestHandler):
  def send(self,b,m='image/png',status=200):
@@ -471,7 +480,7 @@ class Handler(BaseHTTPRequestHandler):
   key=self.path.split('?')[0].split('/')[-1]
   if not key:return self.send((root/'index.html').read_bytes(),'text/html; charset=utf-8')
   if key not in cache:return self.send_error(404)
-  self.send(cache[key],'application/zip' if key=='zip' else 'image/png')
+  self.send(cache[key],{'zip':'application/zip','settings':'application/json','apply':'text/x-python'}.get(key,'image/png'))
  def do_POST(self):
   if not self.valid() or self.headers.get('X-Studio')!='1':return self.send_error(403)
   try:
@@ -482,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
     img=self.rfile.read(b);self.rfile.read(n-a-b);png_b,info=preview(img,opt)
     self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Cache-Control','no-store')
     self.send_header('X-Info',json.dumps(info));self.send_header('Content-Length',str(len(png_b)));self.end_headers();self.wfile.write(png_b);return
-   views,info=run([self.rfile.read(b),self.rfile.read(n-a-b)],opt)
+   views,info=run_cached([self.rfile.read(b),self.rfile.read(n-a-b)],opt)
    cache.clear();cache.update(views);self.send(json.dumps(info).encode(),'application/json')
   except Exception as e:self.send(str(e).encode(),'text/plain',400)
 if __name__=='__main__':

@@ -46,6 +46,14 @@ section{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hid
 #hint b{color:#fff}
 #stage{position:relative;flex:1;min-height:0;overflow:auto;background:radial-gradient(#283242 1px,transparent 1px) 0 0/17px 17px;display:grid;place-items:safe center}
 #wrap{position:relative;line-height:0}
+#batch{border-bottom:1px solid var(--line);background:#121922;padding:8px 14px 10px}
+#bHead{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}#bHead b{font-size:14px}#bProg{color:#9fb0c3}
+#bHead select{max-width:330px}#bSave.primary{background:var(--acc);color:#10251f;border-color:var(--acc);font-weight:bold}
+#bStrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.bi{position:relative;flex:0 0 auto;width:92px;cursor:pointer;border:2px solid transparent;border-radius:9px;padding:3px;background:#0d131b;font-size:11px;line-height:1.25;color:#aab4c3}
+.bi.on{border-color:var(--acc);background:#7fe0c41a;color:#e6edf3}.bi img{display:block;width:82px;height:82px;object-fit:cover;border-radius:6px;background:#000}
+.bi .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}.bi .st{position:absolute;right:6px;top:6px;min-width:18px;height:18px;border-radius:9px;font:bold 11px/18px sans-serif;text-align:center;padding:0 4px;box-shadow:0 1px 4px #000a}
+.bi .st.wait{background:#3a4656;color:#cfd8e3}.bi .st.busy{background:#ffd166;color:#2a2108}.bi .st.done{background:#22c55e;color:#04210f}.bi .st.err{background:#ef4444;color:#fff}.bi .ty{position:absolute;left:6px;top:6px;background:#000a;border-radius:5px;padding:0 4px;font-size:10px;color:#fff}
 #nav{position:fixed;right:16px;bottom:16px;z-index:30;width:236px;background:#151b24f2;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0009;padding:8px;line-height:1.4;user-select:none}
 body.navOn #stage{padding-right:262px}
 #nav.min #navBody{display:none}#nav.min{width:auto}
@@ -80,15 +88,15 @@ body.navOn #stage{padding-right:262px}
 kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
 [hidden]{display:none!important}
 </style>
-<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.8.4 · 光照贴图</small>
+<header><b>✦ 星轨</b><small>STELLAR STUDIO 0.9 · 光照贴图</small>
 <div id="steps"><span data-s="1">① 选贴图</span><span data-s="2">② 看结果</span><span data-s="3">③ 修正</span><span data-s="4">④ 导出</span></div>
 <span id="status">本机处理，不联网</span><button id="help" title="使用说明">? 使用说明</button></header>
 <main><aside>
 
 <div class="card" id="cStart"><h3><span class="n">1</span>选择贴图类型，导入 Color</h3>
 <div class="types"><div class="type on" data-t="body"><b>身体</b><small>衣服、饰品、皮肤在同一张图</small></div><div class="type" data-t="hair"><b>头发</b><small>Hair_Color 贴图</small></div></div>
-<div id="drop"><b>把 Color 贴图拖到这里</b><br>或点击选择文件<br><small>文件名含 Hair / Body 会自动切换类型</small></div>
-<input type="file" id="file" accept="image/*" hidden>
+<div id="drop"><b>把 Color 贴图拖到这里</b><br>或点击选择文件<br><small>可以一次选多张，批量生成 · 文件名含 Hair / Body 会自动切换类型</small></div>
+<input type="file" id="file" accept="image/*" hidden multiple>
 <div class="seg" style="margin-top:8px"><button id="openProj">打开工程…</button><input type="file" id="projFile" accept=".json,.stellar" hidden></div>
 <div class="tip" id="projTip"></div>
 <details><summary>继续编辑已有的 LightMap（可选）</summary><div class="tip">导入后，原来的材质分区（Alpha）会保留，只重算阴影和高光。</div><input type="file" id="old" accept="image/png"><label class="tip"><input id="keep" type="checkbox" checked> 保留原 Alpha</label></details>
@@ -160,6 +168,10 @@ kbd{background:#0f1520;border:1px solid var(--line);border-radius:4px;padding:0 
 
 <section>
 <div id="bar"><div class="seg" id="tabs"></div><span style="flex:1"></span><button id="peek" title="或按住空格">按住看原图</button><button id="zoom">适应窗口</button></div>
+<div id="batch" hidden><div id="bHead"><b id="bTitle">批量</b><span id="bProg"></span><span style="flex:1"></span>
+<select id="bMode" title="保存什么"><option value="map">每张只存 LightMap</option><option value="kit">每张一整套（LightMap + Ramp + Apply.py，各一个文件夹）</option></select>
+<button id="bSave" class="primary">💾 保存全部到文件夹…</button><button id="bExit" title="回到单张模式">退出批量</button></div>
+<div id="bStrip"></div></div>
 <div id="hint" class="idle">从左侧开始：选类型，拖入 Color 贴图。</div>
 <div id="stage"><div id="empty"><b>还没有图片</b><br>把 Color 贴图拖到左侧框里<br>软件会自动生成光照贴图初稿，之后可以点图修正</div>
 <div id="wrap" hidden><img id="pic" alt=""><img id="sel" alt=""><div id="marks"></div><div id="cursor"></div><div id="boxRect"></div></div>
@@ -236,7 +248,7 @@ async function run(){const f=$('file').files[0];if(!f)return;if(busy){pending=tr
   $('empty').hidden=true;$('wrap').hidden=false;legend(info);step(ops.length?3:2)
   $('status').textContent=(type==='hair'?'头发 · '+(info.engine==='classic'?'0.3 规则暗区':'模型暗区'):(info.silver?'身体 · 银枝模型':'身体 · 跨角色模型'))+' · '+info.size.join('×')
   $('opsInfo').textContent=ops.length?'已做 '+ops.length+' 次修正':'还没有修正'
-  banner(info);show();updateHint();autosave();return info
+  banner(info);show();updateHint();autosave();if(batch)await batchAfterRun(info);return info
  }catch(e){toast('出错了：'+e.message)}finally{busy=false;$('busy').style.display='none';if(pending){pending=false;setTimeout(run,0)}}}
 function banner(info){const b=$('banner');if(type!=='hair'||!info.decor||ops.some(o=>o.tool==='decor')||banner.closed){b.style.display='none';return}
  b.innerHTML='✦ 发现 <b>'+info.decor+'</b> 处疑似星星、闪光装饰。有的角色给它们加高光（如银枝），有的不加（如符玄），请自己决定：<div class="row"><button id="decAll">全部设为高光</button><button id="decPick">我来逐个点选</button><button id="decNo">不加</button></div>'
@@ -246,6 +258,68 @@ async function edit(newOps,label){ops.push(...newOps);future=[];const info=await
  const px=info.op_px.slice(-newOps.length).reduce((a,b)=>a+b,0),tot=info.size[0]*info.size[1]
  if(px===0){toast(newOps[0].tool==='similar'?'这里没找到星星/闪光装饰，换个位置点，或改用「全图同色」':'没有选中任何像素，试试调大「颜色差」',false);ops.splice(-newOps.length);run();return}
  toast('已把 '+(100*px/tot).toFixed(px/tot<.001?3:1)+'% 的区域'+(label==='multi'?'按各自的材质修改（共 '+newOps.length+' 种）':label==='box'?'重新判定：'+boxDesc():label?'设为高光':(type==='hair'?targetName():'改成'+targetName())),true)}
+
+// ---------- 0.9 batch: several Color maps at once; each keeps its own edits and settings
+let batch=null
+const outBase=n=>{const b=n.replace(/\.[^.]+$/,'');return /colou?r/i.test(b)?b.replace(/(.*)colou?r/i,'$1LightMap'):b+'_LightMap'}
+const kitDir=n=>{const b=n.replace(/\.[^.]+$/,'').replace(/[_\- ]?colou?r$/i,'');return b||'StellarStudio'}
+async function thumbOf(f){try{const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=c.height=96;const s=Math.max(96/bm.width,96/bm.height);c.getContext('2d').drawImage(bm,(96-bm.width*s)/2,(96-bm.height*s)/2,bm.width*s,bm.height*s);bm.close&&bm.close();return c.toDataURL('image/jpeg',.8)}catch(e){return''}}
+function renderBatch(){if(!batch){$('batch').hidden=true;return};$('batch').hidden=false
+ const it=batch.items,done=it.filter(x=>x.status==='done').length
+ $('bTitle').textContent='批量 · '+it.length+' 张';$('bProg').textContent=batch.running?'正在依次生成… '+done+' / '+it.length+'（生成完就可以点任意一张修改）':'已生成 '+done+' / '+it.length+'　点缩略图切换到那一张单独修改'
+ $('bStrip').innerHTML=it.map((x,i)=>'<div class="bi'+(i===batch.cur?' on':'')+'" data-i="'+i+'" title="'+x.name.replace(/"/g,'&quot;')+'"><img src="'+(x.thumb||'')+'"><span class="ty">'+(x.type==='hair'?'头发':'身体')+'</span><span class="st '+x.status+'">'+({wait:'…',busy:'⟳',done:x.ops&&x.ops.length?'✓'+x.ops.length:'✓',err:'!'}[x.status])+'</span><div class="nm">'+x.name+'</div></div>').join('')
+ for(const e of $('bStrip').children)e.onclick=()=>batchSelect(+e.dataset.i)
+ const on=$('bStrip').children[batch.cur];if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+async function startBatch(files){const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(png|jpe?g|webp|bmp|tga|tiff?)$/i.test(f.name))
+ if(!list.length){toast('没有找到图片文件',false);return}
+ if(list.length===1){batch=null;renderBatch();const d=new DataTransfer();d.items.add(list[0]);$('file').files=d.files;loaded();return}
+ batch={items:list.map(f=>({file:f,name:f.name,type:/hair/i.test(f.name)?'hair':'body',ops:[],future:[],controls:null,status:'wait',res:null,thumb:''})),cur:-1,running:true}
+ $('old').value='';renderBatch()
+ await Promise.all(batch.items.map(async x=>{x.thumb=await thumbOf(x.file)}));renderBatch()
+ for(let i=batch.items.length-1;i>=0&&batch;i--){if(!batch)return;await batchSelect(i,true)}   // last to first, ending on the first one
+ if(batch){batch.running=false;renderBatch();toast('批量生成完成：'+batch.items.filter(x=>x.status==='done').length+' 张。点缩略图可以单独修改，改完点「保存全部到文件夹」',false)}}
+function stashCurrent(){if(!batch||batch.cur<0)return;const x=batch.items[batch.cur],snap=snapshot();x.ops=ops.slice();x.future=future.slice();x.controls=snap.controls;x.type=type}
+async function batchSelect(i,auto){if(!batch)return;while(busy)await new Promise(r=>setTimeout(r,120))
+ if(!auto&&batch.running){toast('正在依次生成，请稍等…',false);return}
+ if(i===batch.cur&&!auto)return
+ stashCurrent();const x=batch.items[i];batch.cur=i;$('old').value=''
+ const d=new DataTransfer();d.items.add(x.file);$('file').files=d.files
+ clearStage(true);banner.closed=false;tab=tab||'Overlay';scale=0;$('drop').innerHTML='<b>'+x.name+'</b><br><small>批量中第 '+(i+1)+' / '+batch.items.length+' 张</small>'
+ if(x.controls)restore({type:x.type,controls:x.controls,ops:x.ops,future:x.future});else{setType(x.type);ops=x.ops.slice();future=x.future.slice()}
+ colorHash=await sha(x.file);x.status='busy';renderBatch()
+ const info=await run();x.status=info?'done':'err';renderBatch()}
+async function batchAfterRun(info){if(!batch||batch.cur<0||!info)return;const x=batch.items[batch.cur];stashCurrent();x.status='done'
+ const r=rev,get=k=>fetch(k+'?'+r).then(a=>{if(!a.ok)throw Error(k);return a.blob()})
+ try{const [map,warm,cool,settings,apply]=await Promise.all(['map','warm','cool','settings','apply'].map(get));x.res={map,warm,cool,settings,apply}}catch(e){x.res=null}
+ renderBatch()}
+// minimal ZIP writer (stored, no compression) for browsers without folder access
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})()
+function crc32(u){let c=-1;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0}
+async function zipOf(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0
+ for(const [name,blob] of files){const data=new Uint8Array(await blob.arrayBuffer()),nm=enc.encode(name),crc=crc32(data)
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true)
+  parts.push(h,nm,data)
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true)
+  cd.push(c,nm);off+=30+nm.length+data.length}
+ const cdSize=cd.reduce((a,b)=>a+b.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,off,true)
+ return new Blob([...parts,...cd,e],{type:'application/zip'})}
+function batchFiles(){const mode=$('bMode').value,out=[],used={}
+ for(const x of batch.items){if(!x.res)continue
+  if(mode==='map'){let n=outBase(x.name)+'.png';while(used[n])n=n.replace(/(\(\d+\))?\.png$/,m=>'('+((parseInt((m.match(/\d+/)||[1])[0])||1)+1)+').png');used[n]=1;out.push([n,x.res.map])}
+  else{let d=kitDir(x.name);while(used[d])d+='_2';used[d]=1;for(const [n,k] of[['LightMap.png','map'],['Warm.png','warm'],['Cool.png','cool'],['settings.json','settings'],['Apply.py','apply']])out.push([d+'/'+n,x.res[k]])}}
+ return out}
+$('bSave').onclick=async()=>{if(!batch)return;if(batch.running){toast('还在依次生成，等全部完成再保存',false);return}
+ stashCurrent();const miss=batch.items.filter(x=>!x.res)
+ for(const x of miss){await batchSelect(batch.items.indexOf(x),true)}
+ const files=batchFiles();if(!files.length){toast('还没有可以保存的结果',false);return}
+ if(window.showDirectoryPicker){let dir;try{dir=await showDirectoryPicker({mode:'readwrite',id:'stellar-batch'})}catch(e){return}
+  let n=0
+  try{for(const [path,blob] of files){const seg=path.split('/');let h=dir;for(const s of seg.slice(0,-1))h=await h.getDirectoryHandle(s,{create:true})
+    const fh=await h.getFileHandle(seg[seg.length-1],{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();n++}
+   toast('已保存到「'+dir.name+'」：'+batch.items.filter(x=>x.res).length+' 张，共 '+n+' 个文件',false)}catch(e){toast('保存失败：'+e.message)}}
+ else{const z=await zipOf(files),a=document.createElement('a');a.href=URL.createObjectURL(z);a.download='StellarStudio-批量-'+batch.items.length+'张.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+  toast('这个浏览器不能直接写文件夹，已打包成一个 zip 下载（Chrome / Edge 可以直接选文件夹）',false)}}
+$('bExit').onclick=()=>{if(batch&&batch.running){toast('正在依次生成，请稍等…',false);return};if(batch&&!confirm('退出批量？还没保存的结果会丢失（当前这张会留在编辑区）。'))return;batch=null;renderBatch()}
 // ---------- view
 function show(){buildTabs();if(rev)$('pic').src=tab+'?'+rev}
 // ---------- 0.8.4 zoom + navigator (like Photoshop's Navigator panel)
@@ -433,8 +507,8 @@ $('channel').onchange=()=>{if($('channel').value){what=-1;buildWhats()};updateHi
 for(const e of document.querySelectorAll('.type'))e.onclick=()=>{setType(e.dataset.t);if($('file').files.length){ops=[];future=[];run()}}
 $('drop').onclick=()=>$('file').click()
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};$('drop').ondragleave=()=>$('drop').classList.remove('over')
-$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length){$('file').files=e.dataTransfer.files;loaded()}}
-$('file').onchange=loaded;$('old').onchange=()=>{ops=[];run()}
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');const fs=e.dataTransfer.files;if(!fs.length)return;if(fs.length>1){startBatch(fs);return};batch=null;renderBatch();$('file').files=fs;loaded()}
+$('file').onchange=()=>{const fs=$('file').files;if(fs.length>1){startBatch([...fs]);return};if(batch&&!batch.items.some(x=>x.file===fs[0])){batch=null;renderBatch()};loaded()};$('old').onchange=()=>{ops=[];run()}
 async function loaded(){const f=$('file').files[0];if(!f)return;const n=f.name.toLowerCase();if(/hair/.test(n))setType('hair');else if(/body|cloth/.test(n))setType('body')
  clearStage(true);$('drop').innerHTML='<b>'+f.name+'</b><br><small>点击换一张</small>';ops=[];future=[];banner.closed=false;tab='Overlay';scale=0
  colorHash=await sha(f)
