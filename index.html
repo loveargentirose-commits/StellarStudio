@@ -319,7 +319,7 @@ $('bSave').onclick=async()=>{if(!batch)return;if(batch.running){toast('还在依
    toast('已保存到「'+dir.name+'」：'+batch.items.filter(x=>x.res).length+' 张，共 '+n+' 个文件',false)}catch(e){toast('保存失败：'+e.message)}}
  else{const z=await zipOf(files),a=document.createElement('a');a.href=URL.createObjectURL(z);a.download='StellarStudio-批量-'+batch.items.length+'张.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
   toast('这个浏览器不能直接写文件夹，已打包成一个 zip 下载（Chrome / Edge 可以直接选文件夹）',false)}}
-$('bExit').onclick=()=>{if(batch&&batch.running){toast('正在依次生成，请稍等…',false);return};if(batch&&!confirm('退出批量？还没保存的结果会丢失（当前这张会留在编辑区）。'))return;batch=null;renderBatch()}
+$('bExit').onclick=()=>{if(batch&&batch.running){toast('正在依次生成，请稍等…',false);return};if(batch&&!confirm('退出批量？还没保存的结果会丢失（当前这张会留在编辑区）。'))return;batch=null;renderBatch();const f=$('file').files[0];if(f)$('drop').innerHTML='<b>'+f.name+'</b><br><small>点击换一张</small>'}
 // ---------- view
 function show(){buildTabs();if(rev)$('pic').src=tab+'?'+rev}
 // ---------- 0.8.4 zoom + navigator (like Photoshop's Navigator panel)
